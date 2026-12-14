@@ -32,7 +32,7 @@ const allLangsAlt = (p) => Object.fromEntries(langs.map((l) => [l, `${BASE}${pre
 const xml = (s) => R.esc(s);
 
 for (const lang of langs) {
-  const c = R.makeCtx({ lang, base: BASE, siteUrl: SITE_URL, artRegistry });
+  const c = R.makeCtx({ lang, base: BASE, siteUrl: SITE_URL, artRegistry, hasVideos: videos.length > 0 });
   const P = prefix(lang);
   const own = articles.filter((a) => a.lang === lang);
 
@@ -53,7 +53,7 @@ for (const lang of langs) {
   for (const s of config.sections) {
     page(`${P}${R.paths.section(s.id)}`, R.sectionPage(c, { s, articles: own, alt: allLangsAlt(R.paths.section(s.id)) }));
   }
-  page(`${P}${R.paths.video}`, R.videoPage(c, { videos, alt: allLangsAlt(R.paths.video) }));
+  if (videos.length) page(`${P}${R.paths.video}`, R.videoPage(c, { videos, alt: allLangsAlt(R.paths.video) }));
   page(`${P}${R.paths.membership}`, R.membershipPage(c, { alt: allLangsAlt(R.paths.membership) }));
   page(`${P}${R.paths.about}`, R.aboutPage(c, { alt: allLangsAlt(R.paths.about) }));
   page(`${P}${R.paths.search}`, R.searchPage(c, { alt: allLangsAlt(R.paths.search) }));

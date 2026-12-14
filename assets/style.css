@@ -454,3 +454,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .video-frame:disabled .video-play { opacity: .55; }
 
 .search-lang { font-family: var(--sans); font-size: 12px; font-weight: 600; color: var(--muted); vertical-align: middle; }
+
+/* İlk sayı gelene kadar ana sayfa */
+.first-soon { padding: 120px 0 140px; text-align: center; }
+.first-soon .current-title { margin-top: 10px; }
