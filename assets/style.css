@@ -478,7 +478,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .site-header .lang-select-wrap::after { border-color: #fff; }
 
 /* Simge (bayrak): siyah zeminde belirgin beyaz çerçeve */
-.brand-mark { border-radius: 18.75%; box-shadow: 0 0 0 2px #fff; }
+.brand-mark { border-radius: 18.75%; box-shadow: 0 0 0 1px #fff; }
 
 @media (max-width: 960px) {
   .site-header .main-nav { background: #000; border-bottom-color: rgba(255, 255, 255, .2); }
