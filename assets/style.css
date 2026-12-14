@@ -486,3 +486,9 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
   .site-header .nav-lang { border-bottom-color: rgba(255, 255, 255, .18); }
   .site-header .nav-lang-label { color: #fff; }
 }
+
+/* Turuncu etiketler (bölüm adı, Editörden, sayı yolu, Dinle): gövde yazısıyla aynı serif yazı tipi */
+.kicker, .note-h, .crumbs, .section-count, .meta-listen { font-family: var(--serif); font-weight: 600; letter-spacing: .01em; }
+.kicker { font-size: 15px; }
+.note-h { font-size: 15.5px; }
+.crumbs { font-size: 15.5px; }
