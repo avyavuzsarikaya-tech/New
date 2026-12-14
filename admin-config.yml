@@ -31,7 +31,6 @@ collections:
           - { label: "Toplum / Society", value: society }
           - { label: "Ekonomi / Economy", value: economy }
           - { label: "Beslenme ve Sağlık / Nutrition & Health", value: health }
-      - { name: author, label: Yazar, widget: string, required: false }
       - { name: date, label: Yayın tarihi, widget: datetime }
       - { name: standfirst, label: Spot (kısa giriş), widget: text, required: false }
       - { name: featured, label: Sayının kapak yazısı, widget: boolean, default: false, required: false }
