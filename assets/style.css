@@ -217,7 +217,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .footer-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 40px; }
 .footer-social { margin-top: 18px; }
 .masthead-footer { color: #fff; font-size: 24px; }
-.masthead-footer .brand-mark { width: 34px; height: 34px; border-radius: 7px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.masthead-footer .brand-mark { width: 34px; height: 34px; }
 .footer-tag { margin: 12px 0 0; max-width: 300px; font-family: var(--serif); font-size: 15px; }
 .footer-h { margin-bottom: 14px; color: #fff; font-size: 14px; font-weight: 600; }
 .footer-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -458,3 +458,31 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 /* İlk sayı gelene kadar ana sayfa */
 .first-soon { padding: 120px 0 140px; text-align: center; }
 .first-soon .current-title { margin-top: 10px; }
+
+/* ===== Üst panel: siyah zemin, beyaz yazı ===== */
+.site-header { background: #000; border-bottom: 1px solid #000; color: #fff; }
+.site-header .masthead, .site-header .masthead:hover { color: #fff; }
+.site-header .main-nav a { color: #fff; }
+.site-header a:hover, .site-header .main-nav a:hover { color: #f0a77a; }
+.site-header .main-nav a[aria-current="page"] { color: #f0a77a; }
+.site-header .main-nav .nav-lang a { color: rgba(255, 255, 255, .6); }
+.site-header .main-nav .nav-lang a[aria-current="true"] { color: #f0a77a; }
+.site-header .nav-lang { border-left-color: rgba(255, 255, 255, .25); }
+.site-header .icon-btn { color: #fff; }
+.site-header .icon-btn:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+.site-header .btn-solid, .site-header .main-nav .btn-solid { background: #fff; color: #000; border-color: #fff; }
+.site-header .btn-solid:hover, .site-header .main-nav .btn-solid:hover { background: #e8e8e8; color: #000; }
+.site-header .lang-select { background: #000; color: #fff; border-color: rgba(255, 255, 255, .4); }
+.site-header .lang-select:hover { border-color: #fff; }
+.site-header .lang-select option { color: #000; background: #fff; }
+.site-header .lang-select-wrap::after { border-color: #fff; }
+
+/* Simge (bayrak): siyah zeminde belirgin beyaz çerçeve */
+.brand-mark { border-radius: 18.75%; box-shadow: 0 0 0 2px #fff; }
+
+@media (max-width: 960px) {
+  .site-header .main-nav { background: #000; border-bottom-color: rgba(255, 255, 255, .2); }
+  .site-header .main-nav li a { border-bottom-color: rgba(255, 255, 255, .18); }
+  .site-header .nav-lang { border-bottom-color: rgba(255, 255, 255, .18); }
+  .site-header .nav-lang-label { color: #fff; }
+}
