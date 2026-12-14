@@ -32,7 +32,7 @@ const allLangsAlt = (p) => Object.fromEntries(langs.map((l) => [l, `${BASE}${pre
 const xml = (s) => R.esc(s);
 
 for (const lang of langs) {
-  const c = R.makeCtx({ lang, base: BASE, siteUrl: SITE_URL, artRegistry, hasVideos: videos.length > 0 });
+  const c = R.makeCtx({ lang, base: BASE, siteUrl: SITE_URL, artRegistry, hasVideos: videos.length > 0, latestIssue: issues[0] || null });
   const P = prefix(lang);
   const own = articles.filter((a) => a.lang === lang);
 
@@ -54,7 +54,6 @@ for (const lang of langs) {
     page(`${P}${R.paths.section(s.id)}`, R.sectionPage(c, { s, articles: own, alt: allLangsAlt(R.paths.section(s.id)) }));
   }
   if (videos.length) page(`${P}${R.paths.video}`, R.videoPage(c, { videos, alt: allLangsAlt(R.paths.video) }));
-  page(`${P}${R.paths.membership}`, R.membershipPage(c, { alt: allLangsAlt(R.paths.membership) }));
   page(`${P}${R.paths.about}`, R.aboutPage(c, { alt: allLangsAlt(R.paths.about) }));
   page(`${P}${R.paths.search}`, R.searchPage(c, { alt: allLangsAlt(R.paths.search) }));
   if (lang === langs[0]) page('404.html', R.notFoundPage(c));
@@ -62,7 +61,7 @@ for (const lang of langs) {
   // Arama dizini
   // Arama dizini: tüm dillerdeki yazılar, her biri kendi metniyle. Aranan kelime hangi dildeki
   // metinde geçiyorsa o dildeki yazı gösterilir; iki dilde de geçiyorsa sitenin dilindeki gösterilir.
-  const plain = (a) => `${a.title} ${a.standfirst || ''} ${a.html.replace(/<[^>]+>/g, ' ')}`.replace(/\s+/g, ' ').slice(0, 2500);
+  const plain = (a) => `${a.title} ${a.standfirst || ''} ${(a.locked ? a.excerptHtml : a.html).replace(/<[^>]+>/g, ' ')}`.replace(/\s+/g, ' ').slice(0, 2500);
   const ordered = [...own, ...articles.filter((a) => a.lang !== lang)];
   write(`${P}/search-index.json`.replace(/^\//, ''), JSON.stringify(ordered.map((a) => ({
     k: a.key || `${a.lang}-${a.slug || a.title}`, t: a.title, s: a.standfirst, a: a.author,

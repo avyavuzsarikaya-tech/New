@@ -492,3 +492,19 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .kicker { font-size: 15px; }
 .note-h { font-size: 15.5px; }
 .crumbs { font-size: 15.5px; }
+
+/* ===== Satın alma ve kilit ===== */
+.btn-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.btn-soon { color: var(--muted); border-color: var(--line); cursor: default; }
+.buy-note { margin: 14px 0 0; max-width: 520px; font-family: var(--serif); font-size: 16px; color: var(--muted); }
+.meta-free { color: var(--accent-2); font-family: var(--serif); font-weight: 600; }
+.meta-lock { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.article-body.is-excerpt { position: relative; max-height: none; }
+.article-body.is-excerpt > :last-child { -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
+.paywall { margin: 8px 0 24px; padding: 30px 30px 32px; border-top: 2px solid var(--ink); background: var(--paper-2); }
+.paywall-kicker { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 10px; font-family: var(--serif); font-size: 15px; font-weight: 600; color: var(--accent-2); }
+.paywall-title { margin: 0 0 10px; font-family: var(--serif-display); font-size: clamp(24px, 3vw, 30px); line-height: 1.15; }
+.paywall-text { margin: 0 0 22px; font-family: var(--serif); font-size: 17px; color: var(--ink-2); }
+.join-grid-solo { grid-template-columns: minmax(0, 640px); justify-content: center; }
+.join-grid-solo .newsletter { padding-left: 0; border-left: 0; }
+.issue-intro .btn-row { margin-top: 24px; }

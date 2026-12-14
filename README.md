@@ -37,6 +37,12 @@ Her insanı ilgilendiren meseleler üzerine yazan, İngilizce ve Türkçe yayın
 - **Video:** YouTube bağlantısını yapıştırman yeterli; video yazının içindeki panelde açılır. Video yoksa "Ek görsel" panelde gösterilir.
 - **Görseller:** insan içermeyen görseller yükle.
 
+## Satış: sayı satın alma ve EPUB
+
+- Abonelik yok; her sayı ayrı satılır. Her sayıda **bir yazı herkese açıktır** ("Ücretsiz okunsun" işaretli yazı; yoksa kapak yazısı). Diğer yazıların sitede yalnızca ilk iki paragrafı durur; yazının tamamı sitenin hiçbir dosyasına konmaz.
+- Sayının **Satın alma bağlantısı** alanına satış platformundaki ürün sayfasının adresi yazılır. Boşsa düğmeler "Yakında satışta" görünür.
+- Sayının EPUB3 dosyası `npm run epub -- 1` ile üretilir (Sayı 01, her dil için ayrı dosya, `epub/` klasörüne). Bu dosya satış platformuna yüklenir; platform satın alanın e-postasına gönderir. `epub/` klasörü siteye ve depoya girmez.
+
 ## Ayarlar (`site.config.mjs`)
 
 - `name`: dergi adı

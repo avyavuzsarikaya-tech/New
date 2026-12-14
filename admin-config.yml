@@ -34,6 +34,7 @@ collections:
       - { name: date, label: Yayın tarihi, widget: datetime }
       - { name: standfirst, label: Spot (kısa giriş), widget: text, required: false }
       - { name: featured, label: Sayının kapak yazısı, widget: boolean, default: false, required: false }
+      - { name: free, label: Ücretsiz okunsun, widget: boolean, default: false, required: false, hint: "Her sayıda yalnızca bir yazı açık kalır. İşaretli yazı yoksa kapak yazısı açık olur." }
       - { name: image, label: Ana görsel (insan içermeyen), widget: image, required: false, hint: "Boş bırakılırsa otomatik manzara görseli kullanılır" }
       - { name: image_caption, label: Ana görsel açıklaması, widget: string, required: false }
       - { name: video, label: Video (YouTube bağlantısı), widget: string, required: false, hint: "Yazının içindeki medya panelinde gösterilir" }
@@ -75,6 +76,8 @@ collections:
       - { name: title_en, label: Tema (İngilizce), widget: string }
       - { name: note_tr, label: Editörden (Türkçe), widget: text, required: false }
       - { name: note_en, label: Editörden (İngilizce), widget: text, required: false }
+      - { name: buy_url, label: Satın alma bağlantısı, widget: string, required: false, hint: "Satış platformundaki ürün sayfası. Boşsa düğme 'Yakında satışta' görünür." }
+      - { name: price, label: Fiyat (görünecek yazı, ör. $4), widget: string, required: false }
       - { name: cover, label: Kapak görseli (insan içermeyen), widget: image, required: false, hint: "Boşsa otomatik kapak görseli kullanılır" }
       - { name: art, label: Yer tutucu görsel türü, widget: select, required: false, options: [mountains, sea, city, arches, forest, desert, library, abstract] }
       - { name: palette, label: Yer tutucu renk, widget: select, required: false, options: [dawn, dusk, ink, sage, sand, ocean, terracotta, night] }

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "preview": "npx serve dist"
+    "preview": "npx serve dist",
+    "epub": "node scripts/epub.mjs"
   },
   "dependencies": {
     "gray-matter": "^4.0.3",
