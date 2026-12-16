@@ -336,6 +336,54 @@
     input.focus();
   }
 
+  /* ---------- Satın alma: e-posta iki kez yazılır, eşleşirse ödemeye geçilir ---------- */
+  var buyForm = $('[data-buy-form]');
+  if (buyForm) {
+    var e1 = $('#buy-email', buyForm), e2 = $('#buy-email2', buyForm);
+    var errBox = $('.buy-error', buyForm), submitBtn = $('.buy-submit', buyForm);
+    var clean = function (v) { return String(v || '').trim().toLowerCase(); };
+    var looksLikeEmail = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); };
+    var showErr = function (msg, bad) {
+      errBox.textContent = msg || '';
+      errBox.hidden = !msg;
+      [e1, e2].forEach(function (el) { el.classList.toggle('is-bad', !!msg && bad.indexOf(el) !== -1); });
+    };
+    var check = function () {
+      var a = clean(e1.value), b = clean(e2.value);
+      if (!a || !b) return { msg: buyForm.dataset.errEmpty, bad: [a ? null : e1, b ? null : e2] };
+      if (!looksLikeEmail(a)) return { msg: buyForm.dataset.errInvalid, bad: [e1] };
+      if (a !== b) return { msg: buyForm.dataset.errMismatch, bad: [e1, e2] };
+      return { email: a };
+    };
+    // Yazarken hata kendiliğinden silinsin; ikinci kutudan çıkınca eşleşme hemen denetlensin.
+    [e1, e2].forEach(function (el) { el.addEventListener('input', function () { if (!errBox.hidden) showErr('', []); }); });
+    e2.addEventListener('blur', function () {
+      var a = clean(e1.value), b = clean(e2.value);
+      if (a && b && a !== b) showErr(buyForm.dataset.errMismatch, [e1, e2]);
+    });
+    buyForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var r = check();
+      if (r.msg) { showErr(r.msg, r.bad); (r.bad.filter(Boolean)[0] || e1).focus(); return; }
+      var endpoint = buyForm.dataset.endpoint;
+      if (!endpoint) return; // satış henüz açık değil
+      var label = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = buyForm.dataset.opening;
+      fetch(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ issue: Number(buyForm.dataset.issue), email: r.email, lang: document.body.dataset.lang })
+      }).then(function (res) { return res.ok ? res.json() : Promise.reject(new Error('http ' + res.status)); })
+        .then(function (d) { if (!d || !/^https:\/\//.test(d.url || '')) throw new Error('no url'); window.location.href = d.url; })
+        .catch(function () {
+          submitBtn.disabled = false;
+          submitBtn.textContent = label;
+          showErr(buyForm.dataset.errServer, []);
+        });
+    });
+  }
+
   // Dil seçim kutusu: seçilen dilin sayfasına geç
   $$('[data-lang-select]').forEach(function (sel) {
     sel.addEventListener('change', function () { if (sel.value) window.location.href = sel.value; });

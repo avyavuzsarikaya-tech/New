@@ -41,6 +41,7 @@ Her insanı ilgilendiren meseleler üzerine yazan, İngilizce ve Türkçe yayın
 
 - Abonelik yok; her sayı ayrı satılır. Her sayıda **bir yazı herkese açıktır** ("Ücretsiz okunsun" işaretli yazı; yoksa kapak yazısı). Diğer yazıların sitede yalnızca ilk iki paragrafı durur; yazının tamamı sitenin hiçbir dosyasına konmaz.
 - Sayının **Satın alma bağlantısı** alanına satış platformundaki ürün sayfasının adresi yazılır. Boşsa düğmeler "Yakında satışta" görünür.
+- **Sitede satış:** her sayının `/buy/01/` gibi bir satın alma sayfası vardır. Sayfada satış usulü metni durur; alıcı e-postasını iki kez yazar, iki adres aynıysa ödemeye geçer. Ödeme sistemi bağlanınca adresi `site.config.mjs` içindeki `checkout.endpoint` satırına yazılır; o zamana kadar düğme "Yakında satışta" görünür.
 - Sayının EPUB3 dosyası `npm run epub -- 1` ile üretilir (Sayı 01, her dil için ayrı dosya, `epub/` klasörüne). Bu dosya satış platformuna yüklenir; platform satın alanın e-postasına gönderir. `epub/` klasörü siteye ve depoya girmez.
 
 ## Ayarlar (`site.config.mjs`)

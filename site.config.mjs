@@ -38,6 +38,12 @@ export default {
     ],
   },
 
+  // Sitede satış. "endpoint" ödeme sistemine bağlanan adrestir; boşken satın alma sayfası görünür
+  // ama ödeme düğmesi "Yakında satışta" olarak kalır ve sitedeki satın al düğmeleri açılmaz.
+  checkout: {
+    endpoint: '',
+  },
+
   // Bülten kayıt formu (ör. Buttondown, Mailchimp form adresi). Boşsa form "Yakında" görünür.
   newsletterAction: '',
 

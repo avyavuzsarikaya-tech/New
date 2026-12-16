@@ -510,3 +510,30 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .join-grid-solo { grid-template-columns: minmax(0, 640px); justify-content: center; }
 .join-grid-solo .newsletter { padding-left: 0; border-left: 0; }
 .issue-intro .btn-row { margin-top: 24px; }
+
+/* ===== Satın alma sayfası ===== */
+.buy-title { font-family: var(--serif-display); font-size: clamp(36px, 6vw, 56px); line-height: 1.05; margin-bottom: 32px; }
+.buy-page .eyebrow a { text-decoration: underline; text-underline-offset: 3px; }
+.buy-item { display: flex; gap: 20px; align-items: center; padding: 20px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); }
+.buy-item .cover { flex: none; width: 92px; }
+.buy-item-text p { margin: 0; }
+.buy-item-title { font-family: var(--serif-display); font-size: 24px; line-height: 1.15; }
+.buy-item-what { margin-top: 6px !important; font-family: var(--serif); font-size: 16px; color: var(--muted); }
+.buy-item-price { margin-top: 10px !important; font-size: 18px; font-weight: 600; }
+.buy-terms { margin: 32px 0; padding: 24px 24px 8px; background: var(--paper-2); border-left: 3px solid var(--accent); }
+.buy-terms h2 { margin-bottom: 14px; font-family: var(--sans); font-size: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-2); }
+.buy-terms p { margin: 0 0 16px; font-family: var(--serif); font-size: 17.5px; line-height: 1.6; color: var(--ink); }
+.buy-form { display: flex; flex-direction: column; }
+.buy-form label { margin: 0 0 6px; font-size: 14.5px; font-weight: 600; }
+.buy-form input { height: 52px; margin: 0 0 18px; padding: 0 14px; border: 1px solid var(--ink); background: var(--white); border-radius: var(--radius); font: inherit; font-size: 17px; color: var(--ink); }
+.buy-form input.is-bad { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.buy-hint { margin: -6px 0 18px; font-size: 14.5px; color: var(--muted); }
+.buy-error { margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: var(--radius); font-size: 15px; font-weight: 600; color: var(--accent-2); }
+.buy-error[hidden] { display: none; }
+.buy-submit { min-height: 52px; font-size: 16px; }
+.buy-after { margin: 16px 0 0; font-family: var(--serif); font-size: 16px; color: var(--muted); }
+@media (max-width: 640px) {
+  .buy-title { margin-bottom: 24px; }
+  .buy-terms { padding: 20px 18px 6px; }
+  .buy-item .cover { width: 76px; }
+}
