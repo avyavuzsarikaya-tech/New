@@ -4,10 +4,10 @@ Her insanı ilgilendiren meseleler üzerine yazan, İngilizce ve Türkçe yayın
 
 ## Sitede neler var
 
-- **Ana sayfa:** üstte son 4 sayının kapağı, altında küçük kapaklarla eski sayılar şeridi, kapak yazısı, bölümler, video paneli, üyelik ve bülten.
+- **Ana sayfa:** üstte son 4 sayının kapağı, altında küçük kapaklarla eski sayılar şeridi, kapak yazısı, bölümler, video paneli ve bülten.
 - **Sayı sayfası:** bir kapağa tıklayınca o sayının editör notu ve içindeki yazılar açılır.
 - **Yazı sayfası:** başlık, ana görsel; görselin altında sesli okuma oynatıcısı (hız ayarlı), yazıyı büyütme/küçültme (A− / A+) ve paylaş düğmesi; metnin içinde resim ya da video paneli; en altta kaynaklar ve "Bu sayıdan diğer yazılar".
-- **Bölümler, video arşivi, üyelik sayfası, hakkında, arama.**
+- **Bölümler, video arşivi, hakkında, arama.**
 - **EN | TR** dil düğmesi: İngilizce ana adreste (`/`), Türkçe `/tr/` altında. Bir yazının çevirisi varsa düğme doğrudan çeviriye geçer.
 - Görsellerde insan yok. Görsel yüklenmeyen yazılar ve sayılar için otomatik manzara, mimari ve kitaplık görselleri üretilir.
 
@@ -39,7 +39,7 @@ Her insanı ilgilendiren meseleler üzerine yazan, İngilizce ve Türkçe yayın
 
 ## Satış: sayı satın alma ve EPUB
 
-- Abonelik yok; her sayı ayrı satılır. Her sayıda **bir yazı herkese açıktır** ("Ücretsiz okunsun" işaretli yazı; yoksa kapak yazısı). Diğer yazıların sitede yalnızca ilk iki paragrafı durur; yazının tamamı sitenin hiçbir dosyasına konmaz.
+- Abonelik ve üyelik yok; her sayı ayrı satılır. Her sayıda **bir yazı herkese açıktır** ("Ücretsiz okunsun" işaretli yazı; yoksa kapak yazısı). Diğer yazıların sitede yalnızca ilk iki paragrafı durur; yazının tamamı sitenin hiçbir dosyasına konmaz.
 - Sayının **Satın alma bağlantısı** alanına satış platformundaki ürün sayfasının adresi yazılır. Boşsa düğmeler "Yakında satışta" görünür.
 - **Sitede satış:** her sayının `/buy/01/` gibi bir satın alma sayfası vardır. Sayfada satış usulü metni durur; alıcı e-postasını iki kez yazar, iki adres aynıysa ödemeye geçer. Ödeme sistemi bağlanınca adresi `site.config.mjs` içindeki `checkout.endpoint` satırına yazılır; o zamana kadar düğme "Yakında satışta" görünür.
 - Sayının EPUB3 dosyası `npm run epub -- 1` ile üretilir (Sayı 01, her dil için ayrı dosya, `epub/` klasörüne). Bu dosya satış platformuna yüklenir; platform satın alanın e-postasına gönderir. `epub/` klasörü siteye ve depoya girmez.
@@ -48,7 +48,6 @@ Her insanı ilgilendiren meseleler üzerine yazan, İngilizce ve Türkçe yayın
 
 - `name`: dergi adı
 - `sections`: bölümler ve açıklamaları
-- `membership`: üyelik paketleri ve fiyatları (şu anki fiyatlar örnektir). Ödeme altyapısı seçilince `joinUrl` satırına ödeme bağlantısı yazılır; o zamana kadar düğmeler "Yakında" görünür.
 - `newsletterAction`: bülten kayıt formunun adresi (boşsa form "Yakında" görünür)
 - `contactEmail`, `social`: iletişim ve sosyal medya
 

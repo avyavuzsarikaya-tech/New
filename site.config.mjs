@@ -19,25 +19,6 @@ export default {
       blurb: { en: 'What we eat, how we heal, and the body held in trust.', tr: 'Ne yediğimiz, nasıl iyileştiğimiz ve emanet olarak bedenimiz.' } },
   ],
 
-  // Üyelik paketleri. Fiyatlar ÖRNEKTİR; ödeme altyapısı seçilince joinUrl'e ödeme bağlantısı yazılır.
-  membership: {
-    joinUrl: '', // boşsa düğmeler "Yakında" olarak görünür
-    plans: [
-      { id: 'monthly', price: '$6', period: { en: '/ month', tr: '/ ay' },
-        name: { en: 'Digital Monthly', tr: 'Aylık Dijital' },
-        features: { en: ['Every issue and the full archive', 'Audio version of every article', 'Full video library', 'Members’ newsletter'],
-                    tr: ['Tüm sayılar ve arşivin tamamı', 'Her yazının sesli hâli', 'Video arşivinin tamamı', 'Üyelere özel bülten'] } },
-      { id: 'annual', price: '$60', period: { en: '/ year', tr: '/ yıl' }, featured: true,
-        name: { en: 'Digital Annual', tr: 'Yıllık Dijital' },
-        features: { en: ['Everything in Monthly', 'Two months free', 'Early access to new issues'],
-                    tr: ['Aylık paketteki her şey', 'İki ay ücretsiz', 'Yeni sayılara erken erişim'] } },
-      { id: 'supporter', price: '$120', period: { en: '/ year', tr: '/ yıl' },
-        name: { en: 'Supporter', tr: 'Destekçi' },
-        features: { en: ['Everything in Annual', 'Your name on our supporters page', 'Helps fund free access for readers who cannot pay'],
-                    tr: ['Yıllık paketteki her şey', 'Destekçiler sayfasında adın', 'Ödeyemeyen okurların ücretsiz erişimine katkı'] } },
-    ],
-  },
-
   // Sitede satış. "endpoint" ödeme sistemine bağlanan adrestir; boşken satın alma sayfası görünür
   // ama ödeme düğmesi "Yakında satışta" olarak kalır ve sitedeki satın al düğmeleri açılmaz.
   checkout: {
