@@ -29,7 +29,7 @@ export default {
   newsletterAction: '',
 
   // İletişim e-postası (boşsa gösterilmez)
-  contactEmail: '',
+  contactEmail: 'editor@automaticpaper.com',
 
   social: [
     // { name: 'X', url: 'https://x.com/...' },

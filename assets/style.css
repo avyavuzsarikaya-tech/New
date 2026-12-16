@@ -537,3 +537,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
   .buy-terms { padding: 20px 18px 6px; }
   .buy-item .cover { width: 76px; }
 }
+.buy-consent { margin: 0 0 18px; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
+.buy-consent a, .legal a { text-decoration: underline; text-underline-offset: 3px; }
+.legal h1 { font-size: clamp(34px, 5.5vw, 52px); }
