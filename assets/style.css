@@ -104,6 +104,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .cover-cell { display: flex; flex-direction: column; gap: 12px; }
 .cover { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 2px; background: var(--ink); color: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .cover:hover { color: #fff; }
+.cover-real { aspect-ratio: 2 / 3; background: #fff; }
+.cover-real .cover-art img { object-fit: contain; }
 .cover-art, .cover-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, .55) 0%, rgba(0, 0, 0, 0) 26%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, .82) 100%); }
 .cover-mast { position: absolute; top: 16px; left: 0; right: 0; text-align: center; font-family: var(--serif-display); font-size: clamp(15px, 1.6vw, 21px); letter-spacing: .14em; text-transform: uppercase; }
