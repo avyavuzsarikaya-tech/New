@@ -7,7 +7,7 @@ date: 2026-12-15T12:00:00Z
 key: light-pollution
 slug: isik-kirliligi
 image: /uploads/issue-01/light-pollution.jpg
-image_alt: "Gece, turuncu bir ışık kubbesinin altında bir şehir"
+image_alt: "Gece, turuncu bir ışık kubbesinin altında şehir silueti ve bir kuleden yükselen ışık huzmesi"
 minutes: 3
 sources:
   - title: "IUCN (International Union for Conservation of Nature), Issues Brief: Light pollution"

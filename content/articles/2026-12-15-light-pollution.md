@@ -7,7 +7,7 @@ date: 2026-12-15T12:00:00Z
 key: light-pollution
 slug: light-pollution
 image: /uploads/issue-01/light-pollution.jpg
-image_alt: "A city at night under a dome of orange skyglow"
+image_alt: "A city skyline at night under a dome of orange skyglow, a beam of light from one tower"
 minutes: 3
 sources:
   - title: "IUCN (International Union for Conservation of Nature), Issues Brief: Light pollution"

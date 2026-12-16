@@ -7,7 +7,7 @@ date: 2026-12-15T10:00:00Z
 key: migration
 slug: goc
 image: /uploads/issue-01/migration.jpg
-image_alt: "Gece, sınır çitinde açık bir kapı, uzakta ışığı yanan bir ev"
+image_alt: "Terk edilmiş bavullar ve ayak izleriyle dolu toprak bir yol, ufukta yanan bir köy"
 minutes: 4
 sources:
   - title: "IDMC (Internal Displacement Monitoring Centre). Global Report on Internal Displacement 2026, press release: “Conflict and violence become the leading driver of internal displacements.” 12 May 2026"

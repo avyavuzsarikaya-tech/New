@@ -7,7 +7,7 @@ date: 2026-12-15T10:00:00Z
 key: migration
 slug: migration
 image: /uploads/issue-01/migration.jpg
-image_alt: "An open gate in a border fence at night, a lit house in the distance"
+image_alt: "A dirt road strewn with abandoned suitcases and footprints, a burning village on the horizon"
 minutes: 4
 sources:
   - title: "IDMC (Internal Displacement Monitoring Centre). Global Report on Internal Displacement 2026, press release: “Conflict and violence become the leading driver of internal displacements.” 12 May 2026"
