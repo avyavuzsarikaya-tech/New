@@ -11,7 +11,6 @@ image_alt: "Alçak bir güneşin altında çatlamış toprak, kurumuş bir ağa�
 minutes: 4
 featured: true
 free: true
-audio: /uploads/issue-01/climate-tr.mp3
 sources:
   - title: "UNEP – Emissions Gap Report 2026"
     url: "https://www.unep.org/en/publications/report/emissions-gap-report-2026"
