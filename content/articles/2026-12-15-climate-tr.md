@@ -7,7 +7,7 @@ date: 2026-12-15T09:00:00Z
 key: climate
 slug: iklim
 image: /uploads/issue-01/climate.jpg
-image_alt: "Alçak bir güneşin altında çatlamış toprak, kurumuş bir ağaç, bir hayvan kafatası ve tüten fabrikalar"
+image_alt: "Ufuktan doğan güneşin önünde çatlamış toprak, kurumuş bir ağaç ve tüten fabrikalar"
 minutes: 4
 featured: true
 free: true
