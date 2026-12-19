@@ -8,7 +8,7 @@ key: migration
 slug: goc
 image: /uploads/issue-01/migration.jpg
 image_alt: "Terk edilmiş bavullar ve ayak izleriyle dolu toprak bir yol, ufukta yanan bir köy"
-minutes: 4
+minutes: 3
 sources:
   - title: "IDMC (Internal Displacement Monitoring Centre). Global Report on Internal Displacement 2026, press release: “Conflict and violence become the leading driver of internal displacements.” 12 May 2026"
     url: "https://www.nrc.no/news/2026/conflict-and-violence-become-the-leading-driver-of-internal-displacements"
@@ -22,4 +22,4 @@ sources:
 
 Zor verilen kararlar vardır bir de verilmek zorunda olanlar. Bu yüzden aynı rotayı izleyen yolculuklar başka başka isimlerle anılabilir. Yola çıkaran nedene göre, bir ülkenin sınırlarının bitip diğerinin başladığı yerde kişi artık mülteci ya da göçmendir ve statüsü kendisine tanınacak hakları belirler.
 
-Zorunlu bir kararla yola çıkan için bir ülkeye kabul edilmek hayata tutunmayı ifade eder ve yüksek refahlı ülkelerden birinde olmak daha da cazip gelebilir. Yine de dünyadaki mültecilerin büyük çoğunluğunu düşük ve orta gelirli ülkeler barındırıyor. Komşu ülkeler ise çoğu mülteci için denenecek ilk sığınaktır. En çok mülteci kabul edenler olarak komşu ülkeler, mültecilerin 3'te 2'lik kısmını ağırlar. Komşu devletlerle ilişkilerin değeri belki bu gözle bakılınca daha da artacaktır.
+Zorunlu bir kararla yola çıkan için bir ülkeye kabul edilmek yeni bir başlangıç ifade eder. Hayat şartlarının daha yüksek seviyede sürdürülebildiği bir ülkede olmak böyle durumlarda daha da cazipleşebilir. Kimileri yolculuğunda bu türden ülkelere yönelse dahi mültecilerin büyük çoğunluğu daha mütevazı ülkeler tarafından kabul edilmekte. Komşu ülkeler ise doğal olarak çalınan ilk kapı. Nitekim en çok mülteci barındıranlar da onlar ve mültecilerin üçte ikilik kısmına ev sahipliği yapıyorlar. Kendilerinin değeri bu gözle bakılınca belki de artacaktır.
