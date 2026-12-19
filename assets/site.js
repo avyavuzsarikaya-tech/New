@@ -376,7 +376,7 @@
       fetch(endpoint, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ issue: Number(buyForm.dataset.issue), email: r.email, lang: document.body.dataset.lang })
+        body: JSON.stringify({ issue: Number(buyForm.dataset.issue), email: r.email, lang: (buyForm.querySelector('input[name="edition"]:checked') || {}).value || document.body.dataset.lang })
       }).then(function (res) { return res.ok ? res.json() : Promise.reject(new Error('http ' + res.status)); })
         .then(function (d) { if (!d || !/^https:\/\//.test(d.url || '')) throw new Error('no url'); window.location.href = d.url; })
         .catch(function () {

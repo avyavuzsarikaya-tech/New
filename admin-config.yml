@@ -78,6 +78,7 @@ collections:
       - { name: note_en, label: Editörden (İngilizce), widget: text, required: false }
       - { name: buy_url, label: Satın alma bağlantısı, widget: string, required: false, hint: "Satış platformundaki ürün sayfası. Boşsa düğme 'Yakında satışta' görünür." }
       - { name: price, label: Fiyat (görünecek yazı, ör. $4), widget: string, required: false }
+      - { name: editions, label: Satışa hazır diller, widget: select, multiple: true, options: [{ label: English, value: en }, { label: Türkçe, value: tr }], default: [en], hint: "EPUB dosyası yüklenmiş diller. Dosyası olmayan dil satın alma sayfasında 'yakında' görünür." }
       - { name: cover, label: Kapak görseli (insan içermeyen), widget: image, required: false, hint: "Boşsa otomatik kapak görseli kullanılır" }
       - { name: art, label: Yer tutucu görsel türü, widget: select, required: false, options: [mountains, sea, city, arches, forest, desert, library, abstract] }
       - { name: palette, label: Yer tutucu renk, widget: select, required: false, options: [dawn, dusk, ink, sage, sand, ocean, terracotta, night] }
