@@ -341,22 +341,25 @@
   if (buyForm) {
     var e1 = $('#buy-email', buyForm), e2 = $('#buy-email2', buyForm);
     var errBox = $('.buy-error', buyForm), submitBtn = $('.buy-submit', buyForm);
+    var readBox = $('#buy-read', buyForm);
     var clean = function (v) { return String(v || '').trim().toLowerCase(); };
     var looksLikeEmail = function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v); };
     var showErr = function (msg, bad) {
       errBox.textContent = msg || '';
       errBox.hidden = !msg;
-      [e1, e2].forEach(function (el) { el.classList.toggle('is-bad', !!msg && bad.indexOf(el) !== -1); });
+      [e1, e2, readBox].forEach(function (el) { if (el) el.classList.toggle('is-bad', !!msg && bad.indexOf(el) !== -1); });
     };
     var check = function () {
       var a = clean(e1.value), b = clean(e2.value);
       if (!a || !b) return { msg: buyForm.dataset.errEmpty, bad: [a ? null : e1, b ? null : e2] };
       if (!looksLikeEmail(a)) return { msg: buyForm.dataset.errInvalid, bad: [e1] };
       if (a !== b) return { msg: buyForm.dataset.errMismatch, bad: [e1, e2] };
+      if (readBox && !readBox.checked) return { msg: buyForm.dataset.errRead, bad: [readBox] };
       return { email: a };
     };
     // Yazarken hata kendiliğinden silinsin; ikinci kutudan çıkınca eşleşme hemen denetlensin.
     [e1, e2].forEach(function (el) { el.addEventListener('input', function () { if (!errBox.hidden) showErr('', []); }); });
+    if (readBox) readBox.addEventListener('change', function () { if (!errBox.hidden) showErr('', []); });
     e2.addEventListener('blur', function () {
       var a = clean(e1.value), b = clean(e2.value);
       if (a && b && a !== b) showErr(buyForm.dataset.errMismatch, [e1, e2]);
