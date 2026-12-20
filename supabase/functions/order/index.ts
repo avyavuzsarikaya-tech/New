@@ -1,13 +1,18 @@
 // İade ve yenisi: İade koşulları sayfasındaki bölüm buraya gelir.
-// Okur yalnızca satın alırken kullandığı e-posta adresini yazar; kod, bağlantı ya da dosya istenmez.
+// Okur satın alırken kullandığı e-posta adresini yazar; kod ya da bağlantı istenmez.
+// Dosyanın bozuk geldiğini düşünen okur, kendisine gelen dosyayı ekler (yalnızca parmak izi gelir, dosya gelmez).
 //  - lookup : o adresle yapılmış satın almalar ve her birinde hangi seçeneklerin açık olduğu
 //  - resend : sayı aynı adrese yeniden gönderilir (sayı her zaman o adrese gider, başka adrese gitmez)
+//  - check  : okur kendisine gelen dosyayı seçer; parmak izi (SHA-256) okurun cihazında çıkarılır, dosya buraya gelmez.
+//             Gelen iz, o satın almada gönderilen dosyaların izleriyle (sent_files) karşılaştırılır.
+//             Tutarsa dosya sağlam ulaşmıştır; tutmazsa dosya bozuk sayılır ve okura iki seçenek açılır.
 //  - refund : para iadesi ödeme aracısına (Creem ya da Shopier) kendiliğinden bildirilir; para ödeyen karta döner
 //
 // Karar okurun elindeki dosyaya değil, bizim kayıtlarımıza ve e-posta sağlayıcısının bildirimine göre verilir:
 //  - E-posta imzalı gider; okurun posta kutusuna ulaşınca sağlayıcı "delivered" bildirir (mail-events, ya da burada Resend'e sorulur).
 //  - Sayı posta kutusuna ulaşamadıysa (geri döndü ya da gidemedi) → okur seçer: yenisi ya da para iadesi.
 //  - Sayının asıl dosyasında kusur bulunduysa      → okur seçer: yenisi ya da para iadesi (issues.refund_open).
+//  - Okurun eklediği dosyanın izi gönderdiğimizle tutmadıysa → okur seçer: yenisi ya da para iadesi (check_result = 'damaged').
 //  - Sayı posta kutusuna sağlam ulaştıysa          → teslim tamamdır, para iadesi yok; okur isterse sayı yeniden gönderilir.
 // Her satın almada bir kez iade yapılır.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
@@ -26,7 +31,9 @@ const RESEND_GAP_MS = 2 * 60 * 1000; // aynı siparişe iki gönderim arasında 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 const SHOWN = ['paid', 'delivered', 'mail_failed', 'refunding', 'refunded'];
-const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note';
+const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note, sent_sha256, sent_files, check_count, check_result, check_sha256';
+const MAX_CHECKS = 20; // bir satın almada en çok bu kadar dosya karşılaştırılır
+const isSha = (x: string) => /^[0-9a-f]{64}$/.test(x);
 const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
 const LOST = ['bounced', 'failed', 'canceled'];
 
@@ -69,7 +76,8 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
   const paidLike = ['paid', 'delivered', 'mail_failed'].includes(p.status);
   const sending = p.status === 'paid' || (p.status === 'mail_failed' && p.mail_attempts < 5);
   const notDelivered = p.status === 'mail_failed' && p.mail_attempts >= 5;
-  const reason = !paidLike ? null : notDelivered ? 'not_delivered' : issue?.refund_open ? 'issue_defect' : null;
+  const reason = !paidLike ? null : notDelivered ? 'not_delivered' : issue?.refund_open ? 'issue_defect'
+    : p.check_result === 'damaged' ? 'file_damaged' : null;
   const state = p.status === 'refunded' ? (String(p.note || '').startsWith('auto refund') ? 'auto_refunded' : 'refunded')
     : p.status === 'refunding' ? 'refunding'
     : reason ? reason
@@ -87,6 +95,10 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
     inboxAt: p.inbox_at || null,
     canResend: paidLike && !sending && p.resend_count < MAX_RESENDS,
     canRefund: !!reason,
+    // Dosya karşılaştırması: sayı gönderilmiş ve teslim edilmişse, henüz bir seçenek açılmamışsa.
+    canCheck: p.status === 'delivered' && !reason && Array.isArray(p.sent_files) && p.sent_files.length > 0 && (p.check_count || 0) < MAX_CHECKS,
+    // Gönderdiğimiz dosyaların parmak izleri (EPUB ve MP3'ler).
+    files: Array.isArray(p.sent_files) ? p.sent_files.filter((f: any) => f?.sha256).map((f: any) => ({ file: String(f.file), sha256: String(f.sha256) })) : [],
   };
 }
 
@@ -167,7 +179,7 @@ Deno.serve(async (req) => {
     if (!v.canResend) return json({ order: v, error: 'not allowed' }, 409);
     if (p.mailed_at && Date.now() - new Date(p.mailed_at).getTime() < RESEND_GAP_MS) return json({ order: v, error: 'wait' }, 429);
     const { data: upd } = await db.from('purchases')
-      .update({ status: 'paid', mail_attempts: 0, mail_error: null, inbox_status: null, inbox_at: null, resend_count: p.resend_count + 1 })
+      .update({ status: 'paid', mail_attempts: 0, mail_error: null, inbox_status: null, inbox_at: null, check_result: null, resend_count: p.resend_count + 1 })
       .eq('id', p.id).eq('status', p.status).select('id');
     if (!upd?.length) return json({ order: v, error: 'busy' }, 409);
     for (let i = 0; i < 3; i++) {
@@ -177,6 +189,22 @@ Deno.serve(async (req) => {
       await new Promise((r) => setTimeout(r, 3000));
     }
     return json({ order: await one(p), sent: p?.status === 'delivered' });
+  }
+
+  // ---------- Dosya karşılaştırması ----------
+  if (action === 'check') {
+    const sum = String(b?.sha256 || '').trim().toLowerCase();
+    if (!isSha(sum)) return json({ error: 'sha256' }, 400);
+    const v = await one(p);
+    p = (await load()) || p;
+    if (!v.canCheck) return json({ order: v, error: 'not allowed' }, 409);
+    const hit = (p.sent_files || []).find((f: any) => String(f?.sha256 || '').toLowerCase() === sum);
+    const result = hit ? 'intact' : 'damaged';
+    const { data: upd } = await db.from('purchases')
+      .update({ check_count: (p.check_count || 0) + 1, check_result: result, check_sha256: sum, checked_at: new Date().toISOString() })
+      .eq('id', p.id).eq('status', 'delivered').select('id');
+    if (!upd?.length) return json({ order: v, error: 'busy' }, 409);
+    return json({ order: await one(await load()), match: !!hit, file: hit ? String(hit.file) : null, yours: sum, ours: hit ? String(hit.sha256) : null });
   }
 
   // ---------- Para iadesi ----------

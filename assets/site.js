@@ -431,7 +431,54 @@
           .catch(function () { swap({}, ht.error); });
       });
       if (acts.children.length) el.appendChild(acts);
+      if (o.canCheck) el.appendChild(hCheck(o, swap));
       return el;
+    };
+    // Dosya karşılaştırması: okur kendisine gelen dosyayı ekler; parmak izi (SHA-256) bu cihazda çıkarılır, yalnızca iz gönderilir.
+    var hHex = function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
+    var hPrint = function (label, file, sum) {
+      var p = document.createElement('p'); p.className = 'order-print';
+      var l = document.createElement('span'); l.textContent = label + (file ? ' (' + file + ')' : '') + ':';
+      var c = document.createElement('code'); c.textContent = sum;
+      p.appendChild(l); p.appendChild(c); return p;
+    };
+    var hCheck = function (o, swap) {
+      var ct = ht.check || {};
+      var box = document.createElement('div'); box.className = 'order-check';
+      var h = document.createElement('p'); h.className = 'order-check-title'; h.textContent = ct.title; box.appendChild(h);
+      var p1 = document.createElement('p'); p1.textContent = ct.text; box.appendChild(p1);
+      var p2 = document.createElement('p'); p2.className = 'order-check-what'; p2.textContent = ct.what; box.appendChild(p2);
+      var id = 'check-file-' + o.id;
+      var lab = document.createElement('label'); lab.setAttribute('for', id); lab.textContent = ct.pick; box.appendChild(lab);
+      var inp = document.createElement('input'); inp.type = 'file'; inp.id = id; box.appendChild(inp);
+      var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn buy-submit btn-line'; btn.textContent = ct.button; box.appendChild(btn);
+      var out = document.createElement('div'); out.className = 'order-check-out'; out.setAttribute('role', 'status'); out.setAttribute('aria-live', 'polite'); box.appendChild(out);
+      var say = function (txt) { out.innerHTML = ''; if (txt) { var q = document.createElement('p'); q.textContent = txt; out.appendChild(q); } };
+      btn.addEventListener('click', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) { say(ct.noFile); return; }
+        if (!(window.crypto && crypto.subtle && f.arrayBuffer)) { say(ht.error); return; }
+        btn.disabled = true; say(ct.working);
+        f.arrayBuffer()
+          .then(function (buf) { return crypto.subtle.digest('SHA-256', buf); })
+          .then(function (d) { return hPost({ action: 'check', id: o.id, sha256: hHex(d) }); })
+          .then(function (d) {
+            btn.disabled = false;
+            if (d.error || typeof d.match !== 'boolean') { say(ht.error); return; }
+            if (!d.match) { swap(d, ''); return; }
+            say(ct.match);
+            out.appendChild(hPrint(ct.yours, f.name, d.yours));
+            out.appendChild(hPrint(ct.ours, d.file, d.ours));
+          })
+          .catch(function () { btn.disabled = false; say(ht.error); });
+      });
+      if (o.files && o.files.length) {
+        var det = document.createElement('details'); det.className = 'order-prints';
+        var sm = document.createElement('summary'); sm.textContent = ct.ourFiles; det.appendChild(sm);
+        o.files.forEach(function (x) { det.appendChild(hPrint('', x.file, x.sha256)); });
+        box.appendChild(det);
+      }
+      return box;
     };
     hForm.addEventListener('submit', function (ev) {
       ev.preventDefault();
