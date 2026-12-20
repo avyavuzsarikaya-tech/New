@@ -117,7 +117,8 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
     canRefund: !!reason,
     // Hemen indir: sayı posta kutusuna ulaşamadıysa (indirince iade kapanır), daha önce buradan indirildiyse,
     // ya da sayı teslim edilmişse (dosyası elinde olmayan ya da açamayan okur için; iade zaten yok).
-    canDownload: (notDelivered || downloaded || (p.status === 'delivered' && !reason)) && (p.download_count || 0) < MAX_DOWNLOADS,
+    // Bozuk dosya bildiren okur da indirebilir; indirmek yenisini seçmek sayılır (iade kapanır, okur onaylayarak indirir).
+    canDownload: (notDelivered || downloaded || (p.status === 'delivered' && (!reason || reason === 'file_damaged'))) && (p.download_count || 0) < MAX_DOWNLOADS,
     // Dosya karşılaştırması: sayı gönderilmiş ve teslim edilmişse, henüz bir seçenek açılmamışsa.
     canCheck: p.status === 'delivered' && !reason && Array.isArray(p.sent_files) && p.sent_files.length > 0 && (p.check_count || 0) < MAX_CHECKS,
     // Gönderdiğimiz dosyaların parmak izleri (EPUB ve MP3'ler).
@@ -272,7 +273,10 @@ Deno.serve(async (req) => {
       if (!a?.signedUrl) return json({ order: v, error: 'link' }, 503);
       links.push({ file: t.name, url: a.signedUrl });
     }
-    await db.from('purchases').update({ first_download_at: p.first_download_at || new Date().toISOString(), download_count: (p.download_count || 0) + 1 }).eq('id', p.id);
+    await db.from('purchases').update({
+      first_download_at: p.first_download_at || new Date().toISOString(), download_count: (p.download_count || 0) + 1,
+      ...(p.check_result === 'damaged' ? { check_result: null } : {}), // bozuk dosyada indirmek yenisini seçmektir
+    }).eq('id', p.id);
     return json({ order: await one(await load()), links });
   }
 
