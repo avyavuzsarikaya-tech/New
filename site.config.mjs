@@ -22,7 +22,7 @@ export default {
   // Sitede satış. "endpoint" ödeme sistemine bağlanan adrestir; boşken satın alma sayfası görünür
   // ama ödeme düğmesi "Yakında satışta" olarak kalır ve sitedeki satın al düğmeleri açılmaz.
   checkout: {
-    endpoint: '',
+    endpoint: 'https://sobcjcemzthuayhqajek.supabase.co/functions/v1/checkout',
   },
 
   // Sipariş sayfası (/order/): okurun dosyasını denetleyen, yenisini gönderen ve para iadesini yapan adres.
