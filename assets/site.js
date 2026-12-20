@@ -421,7 +421,7 @@
         if (!window.confirm(String(ht.resendConfirm || '').replace('{email}', hEmail))) return;
         b.disabled = true; b.textContent = ht.resending;
         hPost({ action: 'resend', id: o.id })
-          .then(function (d) { swap(d, d.sent ? ht.resent : (d._status === 429 ? ht.wait : ht.error)); })
+          .then(function (d) { swap(d, d.sent ? ht.resent : (d._status === 429 ? ht.wait : ht.error)); if (d.sent) hDone(); })
           .catch(function () { swap({}, ht.error); });
       });
       if (o.canDownload) mk('btn-solid', ht.download, function (b) {
@@ -460,6 +460,18 @@
       if (acts.children.length) el.appendChild(acts);
       if (o.canCheck) el.appendChild(hCheck(o, swap));
       return el;
+    };
+    // Gönderildi sayfası: yeşil tikli onay ekranı; "Tamam" ile kapanır.
+    var hDone = function () {
+      var sc = ht.sentPage || {};
+      var ov = document.createElement('div'); ov.className = 'sent-page'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true');
+      ov.innerHTML = '<div class="sent-box"><svg class="sent-tick" viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="44" fill="#fff" stroke="#111" stroke-width="3"/><path d="M28 49 l13 13 l27 -29" fill="none" stroke="#1f9d55" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><h2></h2><p class="sent-text"></p><button type="button" class="btn btn-solid buy-submit"></button></div>';
+      $('h2', ov).textContent = sc.title || '';
+      $('.sent-text', ov).textContent = String(sc.text || '').replace('{email}', hEmail);
+      var ok = $('button', ov); ok.textContent = sc.ok || 'OK';
+      var close = function () { ov.remove(); document.body.style.overflow = ''; };
+      ok.addEventListener('click', close);
+      document.body.appendChild(ov); document.body.style.overflow = 'hidden'; ok.focus();
     };
     // Dosya karşılaştırması: okur kendisine gelen dosyayı ekler; parmak izi (SHA-256) bu cihazda çıkarılır, yalnızca iz gönderilir.
     var hHex = function (buf) { return Array.prototype.map.call(new Uint8Array(buf), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };

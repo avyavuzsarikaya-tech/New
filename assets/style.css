@@ -589,3 +589,11 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .issue-details-sum { margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--serif); font-size: 16px; line-height: 1.55; color: var(--ink); }
 .issue-details-sum li { padding-left: 14px; position: relative; }
 .issue-details-sum li::before { content: "·"; position: absolute; left: 2px; color: var(--accent); }
+
+/* Gönderildi sayfası */
+.sent-page { position: fixed; inset: 0; z-index: 1000; background: var(--paper, #fff); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.sent-box { max-width: 420px; width: 100%; text-align: center; }
+.sent-tick { width: 96px; height: 96px; display: block; margin: 0 auto 22px; }
+.sent-box h2 { font-family: var(--serif-display); font-size: 30px; line-height: 1.1; margin: 0 0 12px; }
+.sent-text { font-family: var(--serif); font-size: 17px; line-height: 1.6; margin: 0 0 26px; }
+.sent-box .btn { width: 100%; }
