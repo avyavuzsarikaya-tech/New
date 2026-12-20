@@ -412,7 +412,7 @@
       var t2 = document.createElement('p'); t2.className = 'buy-item-what'; t2.textContent = [hDate(o.date), o.lang === 'tr' ? 'Türkçe' : 'English'].filter(Boolean).join(' · ');
       txt.appendChild(t1); txt.appendChild(t2); head.appendChild(txt); el.appendChild(head);
       var res = document.createElement('p'); res.className = 'order-result';
-      res.textContent = [(ht.state || {})[o.state] || '', note || ''].filter(Boolean).join(' ');
+      res.textContent = [((ht.state || {})[o.state] || '').replace('{date}', o.inboxAt ? hDate(o.inboxAt) : ''), note || ''].filter(Boolean).join(' ');
       el.appendChild(res);
       var acts = document.createElement('div'); acts.className = 'order-actions';
       var mk = function (cls, label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn buy-submit ' + cls; b.textContent = label; b.addEventListener('click', function () { fn(b); }); acts.appendChild(b); };

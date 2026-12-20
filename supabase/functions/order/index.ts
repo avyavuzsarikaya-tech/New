@@ -4,10 +4,11 @@
 //  - resend : sayı aynı adrese yeniden gönderilir (sayı her zaman o adrese gider, başka adrese gitmez)
 //  - refund : para iadesi ödeme aracısına (Creem ya da Shopier) kendiliğinden bildirilir; para ödeyen karta döner
 //
-// Karar okurun elindeki dosyaya değil, bizim kayıtlarımıza göre verilir:
-//  - Sayı e-postayla teslim edilemediyse          → okur seçer: yenisi ya da para iadesi.
+// Karar okurun elindeki dosyaya değil, bizim kayıtlarımıza ve e-posta sağlayıcısının bildirimine göre verilir:
+//  - E-posta imzalı gider; okurun posta kutusuna ulaşınca sağlayıcı "delivered" bildirir (mail-events, ya da burada Resend'e sorulur).
+//  - Sayı posta kutusuna ulaşamadıysa (geri döndü ya da gidemedi) → okur seçer: yenisi ya da para iadesi.
 //  - Sayının asıl dosyasında kusur bulunduysa      → okur seçer: yenisi ya da para iadesi (issues.refund_open).
-//  - Gönderdiğimiz dosya sağlamsa                   → para iadesi yok; okur isterse sayı yeniden gönderilir.
+//  - Sayı posta kutusuna sağlam ulaştıysa          → teslim tamamdır, para iadesi yok; okur isterse sayı yeniden gönderilir.
 // Her satın almada bir kez iade yapılır.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -17,6 +18,7 @@ const db = createClient(SUPABASE_URL, SERVICE_KEY);
 const SHOPIER_TOKEN = Deno.env.get('SHOPIER_TOKEN') || '';
 const CREEM_API_KEY = Deno.env.get('CREEM_API_KEY') || '';
 const CREEM_API = Deno.env.get('CREEM_API') || 'https://api.creem.io';
+const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
 const SITE = 'https://automaticpaper.com';
 const ORIGINS = [SITE, 'https://www.automaticpaper.com'];
 const MAX_RESENDS = 5;
@@ -24,7 +26,27 @@ const RESEND_GAP_MS = 2 * 60 * 1000; // aynı siparişe iki gönderim arasında 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 const SHOWN = ['paid', 'delivered', 'mail_failed', 'refunding', 'refunded'];
-const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at';
+const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at';
+const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
+const LOST = ['bounced', 'failed', 'canceled'];
+
+// Posta kutusuna ulaşma bilgisi henüz gelmediyse Resend'e sorulur ve kaydedilir.
+async function refreshInbox(p: any) {
+  if (p.status !== 'delivered' || p.inbox_status || !p.mail_id || !RESEND_API_KEY) return p;
+  const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(p.mail_id)}`, { headers: { authorization: `Bearer ${RESEND_API_KEY}` } }).catch(() => null);
+  const e = res && res.ok ? await res.json().catch(() => null) : null;
+  const ev = String(e?.last_event || '');
+  if (ARRIVED.includes(ev)) {
+    const at = new Date().toISOString();
+    await db.from('purchases').update({ inbox_status: 'delivered', inbox_at: at }).eq('id', p.id).eq('mail_id', p.mail_id);
+    return { ...p, inbox_status: 'delivered', inbox_at: at };
+  }
+  if (LOST.includes(ev)) {
+    await db.from('purchases').update({ inbox_status: 'bounced', status: 'mail_failed', mail_attempts: 5, mail_error: `inbox: ${ev}` }).eq('id', p.id).eq('mail_id', p.mail_id);
+    return { ...p, inbox_status: 'bounced', status: 'mail_failed', mail_attempts: 5 };
+  }
+  return p;
+}
 
 function cors(req: Request) {
   const o = req.headers.get('origin') || '';
@@ -36,7 +58,8 @@ function cors(req: Request) {
   };
 }
 
-async function view(p: any, titles: Map<number, { title: string; refund_open: boolean }>) {
+async function view(p0: any, titles: Map<number, { title: string; refund_open: boolean }>) {
+  const p = await refreshInbox(p0).catch(() => p0);
   const issue = titles.get(p.issue);
   const paidLike = ['paid', 'delivered', 'mail_failed'].includes(p.status);
   const sending = p.status === 'paid' || (p.status === 'mail_failed' && p.mail_attempts < 5);
@@ -46,6 +69,8 @@ async function view(p: any, titles: Map<number, { title: string; refund_open: bo
     : p.status === 'refunding' ? 'refunding'
     : reason ? reason
     : sending ? 'sending'
+    : p.inbox_status === 'delivered' ? 'arrived'
+    : p.mail_id ? 'sent'
     : 'sound';
   return {
     id: p.id,
@@ -54,6 +79,7 @@ async function view(p: any, titles: Map<number, { title: string; refund_open: bo
     lang: p.lang,
     date: p.paid_at || p.created_at,
     state,
+    inboxAt: p.inbox_at || null,
     canResend: paidLike && !sending && p.resend_count < MAX_RESENDS,
     canRefund: !!reason,
   };
@@ -132,10 +158,11 @@ Deno.serve(async (req) => {
   // ---------- Yenisini gönder ----------
   if (action === 'resend') {
     const v = await one(p);
+    p = (await load()) || p; // durum, posta bilgisiyle güncellenmiş olabilir
     if (!v.canResend) return json({ order: v, error: 'not allowed' }, 409);
     if (p.mailed_at && Date.now() - new Date(p.mailed_at).getTime() < RESEND_GAP_MS) return json({ order: v, error: 'wait' }, 429);
     const { data: upd } = await db.from('purchases')
-      .update({ status: 'paid', mail_attempts: 0, mail_error: null, resend_count: p.resend_count + 1 })
+      .update({ status: 'paid', mail_attempts: 0, mail_error: null, inbox_status: null, inbox_at: null, resend_count: p.resend_count + 1 })
       .eq('id', p.id).eq('status', p.status).select('id');
     if (!upd?.length) return json({ order: v, error: 'busy' }, 409);
     for (let i = 0; i < 3; i++) {
@@ -150,6 +177,7 @@ Deno.serve(async (req) => {
   // ---------- Para iadesi ----------
   if (action === 'refund') {
     const v = await one(p);
+    p = (await load()) || p; // durum, posta bilgisiyle güncellenmiş olabilir
     if (!v.canRefund) return json({ order: v, error: 'not allowed' }, 409);
     const prev = p.status;
     const { data: lock } = await db.from('purchases').update({ status: 'refunding' }).eq('id', p.id).eq('status', prev).select('id');
