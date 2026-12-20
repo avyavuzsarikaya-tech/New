@@ -10,6 +10,7 @@ image: /uploads/issue-01/light-pollution.jpg
 image_alt: "A city skyline at night under a dome of orange skyglow, a beam of light from one tower"
 minutes: 3
 words: 588
+audio_duration: "3:35"
 sources:
   - title: "IUCN (International Union for Conservation of Nature), Issues Brief: Light pollution"
     url: "https://iucn.org/resources/issues-brief/light-pollution"

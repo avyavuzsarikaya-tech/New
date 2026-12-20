@@ -39,8 +39,8 @@ for (const lang of langs) {
   page(`${P}/`, R.homePage(c, { issues, articles: own, videos, alt: allLangsAlt('/') }));
   page(`${P}${R.paths.issues}`, R.issuesPage(c, { issues, alt: allLangsAlt(R.paths.issues) }));
   for (const issue of issues) {
-    page(`${P}${R.paths.issue(issue.number)}`, R.issuePage(c, { issue, issues, articles: own, alt: allLangsAlt(R.paths.issue(issue.number)) }));
-    page(`${P}${R.paths.buy(issue.number)}`, R.buyPage(c, { issue, alt: allLangsAlt(R.paths.buy(issue.number)) }));
+    page(`${P}${R.paths.issue(issue.number)}`, R.issuePage(c, { issue, issues, articles: own, allArticles: articles, alt: allLangsAlt(R.paths.issue(issue.number)) }));
+    page(`${P}${R.paths.buy(issue.number)}`, R.buyPage(c, { issue, articles, alt: allLangsAlt(R.paths.buy(issue.number)) }));
   }
   for (const a of own) {
     const alt = {};

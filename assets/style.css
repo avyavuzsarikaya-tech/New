@@ -559,3 +559,16 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .order-result { margin: 24px 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: var(--paper-2); font-family: var(--serif); font-size: 17px; line-height: 1.6; }
 .order-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .order-actions [hidden] { display: none; }
+
+/* Sayının içeriği: satın alma ve sayı sayfası */
+.issue-details { margin: 28px 0; }
+.issue-details h2 { margin: 0 0 12px; font-family: var(--sans); font-size: 14px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-2); }
+.issue-details h3 { margin: 16px 0 8px; font-family: var(--sans); font-size: 14px; font-weight: 600; }
+.issue-details-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.issue-details-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.idl-n { font-family: var(--sans); font-size: 13px; color: var(--accent); min-width: 22px; }
+.idl-t { flex: 1; font-family: var(--serif-display); font-size: 20px; line-height: 1.2; }
+.idl-m { font-family: var(--sans); font-size: 14px; color: var(--muted); }
+.issue-details-sum { margin: 12px 0 0; padding: 0; list-style: none; font-family: var(--serif); font-size: 16px; line-height: 1.55; color: var(--ink); }
+.issue-details-sum li { padding-left: 14px; position: relative; }
+.issue-details-sum li::before { content: "·"; position: absolute; left: 2px; color: var(--accent); }
