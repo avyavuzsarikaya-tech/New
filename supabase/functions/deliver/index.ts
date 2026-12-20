@@ -3,7 +3,7 @@
 // Sayı, e-postaya ekli EPUB dosyası olarak gider (indirme bağlantısı yok): e-posta gönderilince teslim tamamlanır.
 // Yazıların sesleri de "audio" kovasındaki issue-XX-dil/ klasöründen, dosya adlarıyla (ör. "01 Climate.mp3") ayrıca MP3 eki olarak gider.
 // Dosya posta sağlayıcısına kısa ömürlü imzalı adresle verilir; e-posta alıcıya dosya ekli olarak ulaşır.
-// Gönderilen dosyanın parmak izi (SHA-256) satın alma kaydına yazılır; okurun dosyası sonradan bununla karşılaştırılır.
+// Gönderilen her dosyanın (EPUB ve MP3'ler) parmak izi (SHA-256) satın alma kaydına yazılır (sent_files; EPUB'unki ayrıca sent_sha256).
 // E-postada sitedeki "İade ve yenisi" bölümünün bağlantısı vardır; okura özel bağlantı yoktur.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -64,14 +64,16 @@ function compose(p: { issue: number; lang: string }, title: string, filenames: s
 }
 
 // Gönderilecek dosyanın parmak izi: dosya değişmediyse kayıttan, değiştiyse yeniden hesaplanır.
-async function fingerprint(name: string, updated: string | null) {
-  const { data: row } = await db.from('issue_files').select('sha256, storage_updated_at').eq('name', name).maybeSingle();
+// EPUB'lar kayıtta yalın adıyla, sesler "audio/klasör/ad" biçiminde tutulur.
+async function fingerprint(name: string, updated: string | null, bucket = 'epub') {
+  const key = bucket === 'epub' ? name : `${bucket}/${name}`;
+  const { data: row } = await db.from('issue_files').select('sha256, storage_updated_at').eq('name', key).maybeSingle();
   if (row && updated && row.storage_updated_at && new Date(row.storage_updated_at).getTime() === new Date(updated).getTime()) return row.sha256 as string;
-  const { data: blob } = await db.storage.from('epub').download(name);
+  const { data: blob } = await db.storage.from(bucket).download(name);
   if (!blob) return null;
   const bytes = new Uint8Array(await blob.arrayBuffer());
   const sum = hex(await crypto.subtle.digest('SHA-256', bytes));
-  await db.from('issue_files').upsert({ name, sha256: sum, size: bytes.length, storage_updated_at: updated });
+  await db.from('issue_files').upsert({ name: key, sha256: sum, size: bytes.length, storage_updated_at: updated });
   return sum;
 }
 
@@ -91,6 +93,7 @@ Deno.serve(async () => {
     const { data: files } = await db.storage.from('epub').list('', { search: `issue-${pad2(p.issue)}-` });
     const langs = (files || []).map((f) => f.name.replace(/^issue-\d+-|\.epub$/g, ''));
     let ok = false, mailId: string | null = null, err = '', sum: string | null = null;
+    let sentFiles: { file: string; sha256: string | null }[] | null = null;
     if (!langs.length) err = 'no file in storage';
     else {
       // Alıcının dilindeki dosya; yoksa eldeki dosya.
@@ -106,10 +109,14 @@ Deno.serve(async () => {
       const { data: tracks } = await db.storage.from('audio').list(folder, { sortBy: { column: 'name', order: 'asc' } });
       const mp3s = (tracks || []).filter((f) => /\.mp3$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
       const audio: { filename: string; path: string }[] = [];
+      const audioSums: { file: string; sha256: string | null }[] = [];
       for (const f of mp3s) {
         const { data: s } = await db.storage.from('audio').createSignedUrl(`${folder}/${f.name}`, 3600);
         if (s) audio.push({ filename: f.name, path: s.signedUrl });
+        const fs = await fingerprint(`${folder}/${f.name}`, f.updated_at || f.created_at || null, 'audio').catch(() => null);
+        audioSums.push({ file: f.name, sha256: fs });
       }
+      sentFiles = [{ file: filename, sha256: sum }, ...audioSums];
       if (signErr || !signed) err = 'file address could not be made';
       else if (audio.length !== mp3s.length) err = 'audio address could not be made';
       else {
@@ -130,7 +137,7 @@ Deno.serve(async () => {
       }
     }
     await db.from('purchases').update(ok
-      ? { status: 'delivered', mailed_at: new Date().toISOString(), mail_id: mailId, mail_error: null, mail_attempts: p.mail_attempts + 1, ...(sum ? { sent_sha256: sum } : {}) }
+      ? { status: 'delivered', mailed_at: new Date().toISOString(), mail_id: mailId, mail_error: null, mail_attempts: p.mail_attempts + 1, ...(sum ? { sent_sha256: sum } : {}), ...(sentFiles ? { sent_files: sentFiles } : {}) }
       : { status: 'mail_failed', mail_error: err.slice(0, 500), mail_attempts: p.mail_attempts + 1 }).eq('id', p.id);
     ok ? sent++ : failed++;
   }
