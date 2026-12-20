@@ -4,7 +4,8 @@
 //  2) Ödeme oturumunu Creem'den kendisi okur; karar bildirime değil o kayda göre verilir.
 //  3) Oturumu bekleyen satın almayla eşleştirir, ürünü ve ödemeyi denetler, "ödendi" yapar.
 //  4) Creem'e hemen cevap verir (Creem 15 saniye bekler), sayıyı arkada e-postayla gönderir.
-//  5) E-posta beş denemede de gönderilemezse parayı kendiliğinden iade eder.
+//  5) E-posta beş denemede de gönderilemezse para kendiliğinden iade EDİLMEZ: okura iade sayfasında iki seçenek açılır
+//     (yenisi ya da para iadesi) ve okura e-postayla haber verilir (sweep).
 // refund.created: Creem panelinden yapılan iadeyi de kayda işler.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -46,7 +47,7 @@ async function signatureValid(raw: string, header: string) {
 
 const idOf = (v: any) => (v && typeof v === 'object' ? String(v.id || '') : String(v || ''));
 
-// Teslim: e-posta gidene ya da deneme hakkı bitene kadar. Gidemezse para iade edilir.
+// Teslim: e-posta gidene ya da deneme hakkı bitene kadar. Gidemezse seçim okura bırakılır (iade sayfası).
 async function fulfil(id: number) {
   for (let i = 0; i < MAX_ATTEMPTS; i++) {
     const { data: cur } = await db.from('purchases').select('status, mail_attempts').eq('id', id).single();
@@ -57,15 +58,6 @@ async function fulfil(id: number) {
       headers: { authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'content-type': 'application/json' },
       body: '{}',
     }).catch(() => null);
-  }
-  const { data: fin } = await db.from('purchases').select('id, status, mail_attempts, external_id').eq('id', id).single();
-  if (fin?.status === 'mail_failed' && fin.mail_attempts >= MAX_ATTEMPTS && fin.external_id?.startsWith('tran_')) {
-    const { data: lock } = await db.from('purchases').update({ status: 'refunding' }).eq('id', id).eq('status', 'mail_failed').select('id');
-    if (!lock?.length) return;
-    const r = await creem('POST', '/v1/refunds', { transaction_id: fin.external_id });
-    const okStatus = ['succeeded', 'pending', 'requiresAction'].includes(r.data?.status);
-    if (r.ok && okStatus) await db.from('purchases').update({ status: 'refunded', refund_id: `${fin.external_id}:${r.data?.status}`, note: 'auto refund: mail failed' }).eq('id', id);
-    else await db.from('purchases').update({ status: 'mail_failed', note: `REFUND FAILED creem ${r.status} ${r.data?.status || ''}`.slice(0, 300) }).eq('id', id);
   }
 }
 

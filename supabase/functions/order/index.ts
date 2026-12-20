@@ -43,6 +43,16 @@ const LOST = ['bounced', 'failed', 'canceled'];
 
 // Posta kutusuna ulaşma bilgisi henüz gelmediyse Resend'e sorulur ve kaydedilir.
 async function refreshInbox(p: any) {
+  // Süre dolduğu için "ulaşmadı" sayılmış satın alma: sonradan ulaştıysa teslim tamamdır.
+  if (p.status === 'mail_failed' && String(p.inbox_status || '').startsWith('timeout') && p.mail_id && RESEND_API_KEY) {
+    const r = await fetch(`https://api.resend.com/emails/${encodeURIComponent(p.mail_id)}`, { headers: { authorization: `Bearer ${RESEND_API_KEY}` } }).catch(() => null);
+    const m = r && r.ok ? await r.json().catch(() => null) : null;
+    if (!ARRIVED.includes(String(m?.last_event || ''))) return p;
+    const at = new Date().toISOString();
+    const { data: upd } = await db.from('purchases').update({ status: 'delivered', inbox_status: 'delivered', inbox_at: at, mail_error: null })
+      .eq('id', p.id).eq('mail_id', p.mail_id).eq('status', 'mail_failed').select('id');
+    return upd?.length ? { ...p, status: 'delivered', inbox_status: 'delivered', inbox_at: at, mail_error: null } : p;
+  }
   if (p.status !== 'delivered' || p.inbox_status || !p.mail_id || !RESEND_API_KEY) return p;
   const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(p.mail_id)}`, { headers: { authorization: `Bearer ${RESEND_API_KEY}` } }).catch(() => null);
   const e = res && res.ok ? await res.json().catch(() => null) : null;

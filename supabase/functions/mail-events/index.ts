@@ -1,15 +1,16 @@
 // Posta bildirimi: Resend, gönderdiğimiz e-postanın okurun posta kutusuna ulaşıp ulaşmadığını buraya bildirir.
 // Bildirim, Resend'in imzasıyla (RESEND_WEBHOOK_SECRET) doğrulanır; imzası tutmayan bildirim yok sayılır.
 //  - Ulaştı (delivered)              → satın almaya "posta kutusuna sağlam ulaştı" ve tarihi yazılır. Teslim tamamdır.
-//  - Ulaşamadı (bounced / failed)    → teslim olmamıştır; Creem ödemesi kendiliğinden iade edilir.
-//    (Sayı bu siparişte daha önce ulaşmışsa iade yapılmaz; yalnızca yenisinin ulaşmadığı kaydedilir.)
+//  - Ulaşamadı (bounced / failed)    → teslim olmamıştır. Para kendiliğinden iade edilmez: okura iade sayfasında
+//    iki seçenek açılır (yenisi ya da para iadesi), okura e-postayla da haber verilir (sweep).
+//    (Sayı bu siparişte daha önce ulaşmışsa yalnızca yenisinin ulaşmadığı kaydedilir.)
+//  - "Ulaşmadı" sayıldıktan sonra (5 dakikalık süre doldu) ulaştı bilgisi gelirse teslim tamamdır; okur henüz seçim
+//    yapmadıysa satın alma "teslim edildi" durumuna döner.
 // Yalnızca o satın almanın en son gönderilen e-postası dikkate alınır (mail_id).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const SECRET = Deno.env.get('RESEND_WEBHOOK_SECRET') || '';
-const CREEM_API_KEY = Deno.env.get('CREEM_API_KEY') || '';
-const CREEM_API = Deno.env.get('CREEM_API') || 'https://api.creem.io';
 const ARRIVED = ['email.delivered', 'email.opened', 'email.clicked', 'email.complained'];
 const LOST = ['email.bounced', 'email.failed'];
 
@@ -23,22 +24,6 @@ async function signatureValid(req: Request, raw: string) {
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${raw}`)));
   const want = btoa(String.fromCharCode(...mac));
   return sigs.split(' ').some((s) => s.split(',')[1] === want);
-}
-
-async function refundCreem(id: number) {
-  const { data: p } = await db.from('purchases').select('id, status, source, external_id').eq('id', id).single();
-  if (!p || p.status !== 'mail_failed' || p.source !== 'creem' || !String(p.external_id || '').startsWith('tran_') || !CREEM_API_KEY) return;
-  const { data: lock } = await db.from('purchases').update({ status: 'refunding' }).eq('id', id).eq('status', 'mail_failed').select('id');
-  if (!lock?.length) return;
-  const res = await fetch(`${CREEM_API}/v1/refunds`, {
-    method: 'POST',
-    headers: { 'x-api-key': CREEM_API_KEY, 'content-type': 'application/json' },
-    body: JSON.stringify({ transaction_id: p.external_id }),
-  }).catch(() => null);
-  const body = res ? await res.json().catch(() => ({})) : {};
-  const ok = !!res?.ok && ['succeeded', 'pending', 'requiresAction'].includes(body?.status);
-  if (ok) await db.from('purchases').update({ status: 'refunded', refund_id: `${p.external_id}:${body.status}`, note: 'auto refund: mail did not reach inbox' }).eq('id', id);
-  else await db.from('purchases').update({ status: 'mail_failed', note: `REFUND FAILED creem ${res?.status || ''} ${body?.status || ''}`.slice(0, 300) }).eq('id', id);
 }
 
 Deno.serve(async (req) => {
@@ -59,7 +44,11 @@ Deno.serve(async (req) => {
   const last = String(ev?.type || '');
 
   if (ARRIVED.includes(last)) {
-    if (p.inbox_status !== 'delivered') {
+    if (p.status === 'mail_failed' && String(p.inbox_status || '').startsWith('timeout')) {
+      // Süre dolduktan sonra ulaştı: okur henüz seçim yapmadıysa teslim tamamdır.
+      await db.from('purchases').update({ status: 'delivered', inbox_status: 'delivered', inbox_at: ev?.created_at || new Date().toISOString(), mail_error: null })
+        .eq('id', p.id).eq('mail_id', mailId).eq('status', 'mail_failed');
+    } else if (p.inbox_status !== 'delivered') {
       await db.from('purchases').update({ inbox_status: 'delivered', inbox_at: ev?.created_at || new Date().toISOString() }).eq('id', p.id).eq('mail_id', mailId);
     }
     return json({ ok: true, inbox: 'delivered' });
@@ -70,7 +59,6 @@ Deno.serve(async (req) => {
       await db.from('purchases').update({ inbox_status: 'bounced', mail_error: `inbox: ${last}` }).eq('id', p.id).eq('mail_id', mailId);
     } else if (p.status === 'delivered' || p.status === 'paid') {
       await db.from('purchases').update({ inbox_status: 'bounced', status: 'mail_failed', mail_attempts: 5, mail_error: `inbox: ${last}` }).eq('id', p.id).eq('mail_id', mailId);
-      await refundCreem(p.id);
     }
     return json({ ok: true, inbox: 'bounced' });
   }
