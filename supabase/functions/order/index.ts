@@ -15,6 +15,8 @@
 //  - Okurun eklediği dosyanın izi gönderdiğimizle tutmadıysa → okur seçer: yenisi ya da para iadesi (check_result = 'damaged').
 //  - Sayı posta kutusuna sağlam ulaştıysa          → teslim tamamdır, para iadesi yok; okur isterse sayı yeniden gönderilir.
 // Her satın almada bir kez iade yapılır.
+// Aynı e-posta adresiyle üç ayrı satın almada bozuk dosya bildirilirse bu adresle yeni satın alma yapılamaz (blocked_emails);
+// o satın almadaki ve öncekilerdeki haklar sürer. Engel konunca sana bildirim gider (app_flags.alert_email).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -32,6 +34,8 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 const SHOWN = ['paid', 'delivered', 'mail_failed', 'refunding', 'refunded'];
 const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note, sent_sha256, sent_files, check_count, check_result, check_sha256';
+const MAIL_FROM = Deno.env.get('MAIL_FROM') || 'Automatic Paper <editor@automaticpaper.com>';
+const CLAIMS_TO_BLOCK = 3; // bu kadar ayrı satın almada bozuk dosya bildirilince adres engellenir
 const MAX_CHECKS = 20; // bir satın almada en çok bu kadar dosya karşılaştırılır
 const isSha = (x: string) => /^[0-9a-f]{64}$/.test(x);
 const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
@@ -106,6 +110,24 @@ async function titlesFor(rows: any[]) {
   const nums = [...new Set(rows.map((r) => r.issue))];
   const { data } = nums.length ? await db.from('issues').select('number, title, refund_open').in('number', nums) : { data: [] };
   return new Map((data || []).map((i: any) => [i.number, { title: i.title, refund_open: !!i.refund_open }]));
+}
+
+// Bozuk dosya bildirimi kaydedilir; aynı adresle üç ayrı satın almada bildirilmişse adres engellenir ve sana haber verilir.
+async function recordClaim(p: any, sum: string) {
+  await db.from('file_claims').upsert({ email: p.email, purchase_id: p.id, sha256: sum }, { onConflict: 'purchase_id', ignoreDuplicates: true });
+  const { count } = await db.from('file_claims').select('id', { count: 'exact', head: true }).eq('email', p.email);
+  if ((count || 0) < CLAIMS_TO_BLOCK) return;
+  const { data: added } = await db.from('blocked_emails')
+    .upsert({ email: p.email, reason: `${count} file claims` }, { onConflict: 'email', ignoreDuplicates: true }).select('email');
+  if (!added?.length || !RESEND_API_KEY) return;
+  const { data: to } = await db.from('app_flags').select('value').eq('key', 'alert_email').maybeSingle();
+  if (!to?.value) return;
+  const text = `${p.email} adresiyle ${count} ayrı satın almada bozuk dosya bildirildi. Bu adresle yeni satın alma artık yapılamıyor.\n\nSon bildirim: satın alma ${p.id}, Sayı ${pad2(p.issue)}.\n\nEngeli kaldırmak istersen Claude'a söylemen yeterli.`;
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: MAIL_FROM, to: [to.value], subject: 'Automatic Paper: bir adres engellendi', text }),
+  }).catch(() => null);
 }
 
 async function callDeliver() {
@@ -204,6 +226,7 @@ Deno.serve(async (req) => {
       .update({ check_count: (p.check_count || 0) + 1, check_result: result, check_sha256: sum, checked_at: new Date().toISOString() })
       .eq('id', p.id).eq('status', 'delivered').select('id');
     if (!upd?.length) return json({ order: v, error: 'busy' }, 409);
+    if (!hit) await recordClaim(p, sum).catch(() => null);
     return json({ order: await one(await load()), match: !!hit, file: hit ? String(hit.file) : null, yours: sum, ours: hit ? String(hit.sha256) : null });
   }
 

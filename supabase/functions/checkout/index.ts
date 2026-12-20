@@ -103,6 +103,9 @@ Deno.serve(async (req) => {
   const lang = b?.lang === 'tr' ? 'tr' : 'en';
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254) return json({ error: 'email' }, 400);
   if (!Number.isInteger(issueNo) || issueNo < 1) return json({ error: 'issue' }, 400);
+  // Üç ayrı satın almada bozuk dosya bildirilen adresle yeni satın alma yapılmaz (order: blocked_emails).
+  const { data: blocked } = await db.from('blocked_emails').select('email').eq('email', email).maybeSingle();
+  if (blocked) return json({ error: 'blocked' }, 403);
 
   const { data: issue } = await db.from('issues').select('number, title, price, currency, creem_product_id').eq('number', issueNo).maybeSingle();
   if (!issue || !issue.price) return json({ error: 'not for sale' }, 503);
