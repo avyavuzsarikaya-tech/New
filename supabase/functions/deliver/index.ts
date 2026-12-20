@@ -20,7 +20,7 @@ const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toStr
 
 const T = {
   en: {
-    ready: 'Your issue is attached to this email.',
+    ready: 'Your copy is attached to this email.',
     what: 'EPUB e-book with audio, and an MP3 file for each article. Every article in full.',
     file: 'Attached files:',
     listen: "Every article is narrated. For audio playback, your reading app must support importing files from your device and playing the audio in imported files (EPUB3 Media Overlays). (For example, Google Play Books does not support audio playback in books uploaded from outside its own store.) In case your app does not support audio playback from within the EPUB, the narration of each article is also attached to this email as a separate MP3 file. If your app supports it, the sentence being read will also be highlighted during playback.",
