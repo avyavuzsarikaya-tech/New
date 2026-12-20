@@ -6,6 +6,8 @@
 //  - check  : okur kendisine gelen dosyayı seçer; parmak izi (SHA-256) okurun cihazında çıkarılır, dosya buraya gelmez.
 //             Gelen iz, o satın almada gönderilen dosyaların izleriyle (sent_files) karşılaştırılır.
 //             Tutarsa dosya sağlam ulaşmıştır; tutmazsa dosya bozuk sayılır ve okura iki seçenek açılır.
+//  - download : sayı posta kutusuna ulaşamadıysa okur dosyaları buradan hemen indirebilir (10 dakikalık bağlantılar).
+//             İndirince teslim tamamlanır ve para iadesi seçeneği kapanır (okur bunu onaylayarak indirir).
 //  - refund : para iadesi ödeme aracısına (Creem ya da Shopier) kendiliğinden bildirilir; para ödeyen karta döner
 //
 // Karar okurun elindeki dosyaya değil, bizim kayıtlarımıza ve e-posta sağlayıcısının bildirimine göre verilir:
@@ -33,7 +35,9 @@ const RESEND_GAP_MS = 2 * 60 * 1000; // aynı siparişe iki gönderim arasında 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 const SHOWN = ['paid', 'delivered', 'mail_failed', 'refunding', 'refunded'];
-const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note, sent_sha256, sent_files, check_count, check_result, check_sha256';
+const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note, sent_sha256, sent_files, check_count, check_result, check_sha256, first_download_at, download_count';
+const MAX_DOWNLOADS = 10; // bir satın almada en çok bu kadar indirme bağlantısı verilir
+const LINK_SECONDS = 600;
 const MAIL_FROM = Deno.env.get('MAIL_FROM') || 'Automatic Paper <editor@automaticpaper.com>';
 const CLAIMS_TO_BLOCK = 3; // bu kadar ayrı satın almada bozuk dosya bildirilince adres engellenir
 const MAX_CHECKS = 20; // bir satın almada en çok bu kadar dosya karşılaştırılır
@@ -89,12 +93,14 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
   const issue = titles.get(p.issue);
   const paidLike = ['paid', 'delivered', 'mail_failed'].includes(p.status);
   const sending = p.status === 'paid' || (p.status === 'mail_failed' && p.mail_attempts < 5);
-  const notDelivered = p.status === 'mail_failed' && p.mail_attempts >= 5;
+  const notDelivered = p.status === 'mail_failed' && p.mail_attempts >= 5 && !p.first_download_at;
+  const downloaded = p.status === 'mail_failed' && p.mail_attempts >= 5 && !!p.first_download_at;
   const reason = !paidLike ? null : notDelivered ? 'not_delivered' : issue?.refund_open ? 'issue_defect'
     : p.check_result === 'damaged' ? 'file_damaged' : null;
   const state = p.status === 'refunded' ? (String(p.note || '').startsWith('auto refund') ? 'auto_refunded' : 'refunded')
     : p.status === 'refunding' ? 'refunding'
     : reason ? reason
+    : downloaded ? 'downloaded'
     : sending ? 'sending'
     : p.inbox_status === 'delivered' ? 'arrived'
     : p.mail_id ? 'sent'
@@ -109,6 +115,8 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
     inboxAt: p.inbox_at || null,
     canResend: paidLike && !sending && p.resend_count < MAX_RESENDS,
     canRefund: !!reason,
+    // Hemen indir: sayı posta kutusuna ulaşamadıysa (ya da daha önce buradan indirildiyse yeniden).
+    canDownload: (notDelivered || downloaded) && (p.download_count || 0) < MAX_DOWNLOADS,
     // Dosya karşılaştırması: sayı gönderilmiş ve teslim edilmişse, henüz bir seçenek açılmamışsa.
     canCheck: p.status === 'delivered' && !reason && Array.isArray(p.sent_files) && p.sent_files.length > 0 && (p.check_count || 0) < MAX_CHECKS,
     // Gönderdiğimiz dosyaların parmak izleri (EPUB ve MP3'ler).
@@ -238,6 +246,33 @@ Deno.serve(async (req) => {
     if (!upd?.length) return json({ order: v, error: 'busy' }, 409);
     if (!hit) await recordClaim(p, sum).catch(() => null);
     return json({ order: await one(await load()), match: !!hit, file: hit ? String(hit.file) : null, yours: sum, ours: hit ? String(hit.sha256) : null });
+  }
+
+  // ---------- Hemen indir ----------
+  if (action === 'download') {
+    const v = await one(p);
+    p = (await load()) || p;
+    if (!v.canDownload) return json({ order: v, error: 'not allowed' }, 409);
+    // Gönderimdeki gibi: alıcının dilindeki dosya; yoksa eldeki dosya.
+    const { data: files } = await db.storage.from('epub').list('', { search: `issue-${pad2(p.issue)}-` });
+    const langs = (files || []).map((f) => f.name.replace(/^issue-\d+-|\.epub$/g, ''));
+    const want = p.lang === 'tr' ? 'tr' : 'en';
+    const main = langs.includes(want) ? want : langs[0];
+    if (!main) return json({ order: v, error: 'no file' }, 503);
+    const links: { file: string; url: string }[] = [];
+    const epubName = `Automatic-Paper-${pad2(p.issue)}-${main}.epub`;
+    const { data: e } = await db.storage.from('epub').createSignedUrl(`issue-${pad2(p.issue)}-${main}.epub`, LINK_SECONDS, { download: epubName });
+    if (!e?.signedUrl) return json({ order: v, error: 'link' }, 503);
+    links.push({ file: epubName, url: e.signedUrl });
+    const folder = `issue-${pad2(p.issue)}-${main}`;
+    const { data: tracks } = await db.storage.from('audio').list(folder, { sortBy: { column: 'name', order: 'asc' } });
+    for (const t of (tracks || []).filter((f) => /\.mp3$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name))) {
+      const { data: a } = await db.storage.from('audio').createSignedUrl(`${folder}/${t.name}`, LINK_SECONDS, { download: t.name });
+      if (!a?.signedUrl) return json({ order: v, error: 'link' }, 503);
+      links.push({ file: t.name, url: a.signedUrl });
+    }
+    await db.from('purchases').update({ first_download_at: p.first_download_at || new Date().toISOString(), download_count: (p.download_count || 0) + 1 }).eq('id', p.id);
+    return json({ order: await one(await load()), links });
   }
 
   // ---------- Para iadesi ----------

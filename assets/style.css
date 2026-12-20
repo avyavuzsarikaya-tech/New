@@ -571,6 +571,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .order-print span { display: block; }
 .order-print code { display: block; word-break: break-all; font-size: 12px; }
 .order-prints { margin-top: 14px; font-size: 13px; }
+.order-downloads { display: flex; flex-direction: column; gap: 10px; margin: 0 0 18px; }
+.order-download { width: 100%; justify-content: flex-start; overflow-wrap: anywhere; white-space: normal; text-align: left; }
 .order-prints summary { cursor: pointer; color: var(--muted, #555); }
 
 /* Sayının içeriği: satın alma ve sayı sayfası */

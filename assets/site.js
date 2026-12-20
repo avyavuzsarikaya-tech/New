@@ -418,9 +418,27 @@
       var mk = function (cls, label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn buy-submit ' + cls; b.textContent = label; b.addEventListener('click', function () { fn(b); }); acts.appendChild(b); };
       var swap = function (d, n) { el.replaceWith(hCard(d.order || o, n)); };
       if (o.canResend) mk('btn-line', ht.resend, function (b) {
+        if (!window.confirm(String(ht.resendConfirm || '').replace('{email}', hEmail))) return;
         b.disabled = true; b.textContent = ht.resending;
         hPost({ action: 'resend', id: o.id })
           .then(function (d) { swap(d, d.sent ? ht.resent : (d._status === 429 ? ht.wait : ht.error)); })
+          .catch(function () { swap({}, ht.error); });
+      });
+      if (o.canDownload) mk('btn-solid', ht.download, function (b) {
+        if (o.state !== 'downloaded' && !window.confirm(ht.downloadConfirm)) return;
+        b.disabled = true; b.textContent = ht.downloading;
+        hPost({ action: 'download', id: o.id })
+          .then(function (d) {
+            if (!d.links || !d.links.length) { swap(d, ht.error); return; }
+            var card = hCard(d.order || o, ht.downloadReady);
+            var list = document.createElement('div'); list.className = 'order-downloads';
+            d.links.forEach(function (l) {
+              var a = document.createElement('a'); a.className = 'btn buy-submit btn-line order-download'; a.href = l.url; a.setAttribute('download', l.file);
+              a.textContent = l.file; list.appendChild(a);
+            });
+            var res = card.querySelector('.order-result'); res.parentNode.insertBefore(list, res.nextSibling);
+            el.replaceWith(card);
+          })
           .catch(function () { swap({}, ht.error); });
       });
       if (o.canRefund) mk('btn-solid', ht.refund, function (b) {
