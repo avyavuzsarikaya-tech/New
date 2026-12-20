@@ -193,15 +193,24 @@ async function alerts(paused: boolean) {
     }
     items.push({ id: p.id, state, line });
   }
-  if (!items.length && !paused) return { sent: false };
+  // Satın alma öncesi ön kontrolde yakalanan arıza (okurdan para alınmadı).
+  const pre = await flag('preflight_error');
+  const preSeen = await flag('preflight_alerted');
+  const preNew = pre && pre !== preSeen ? pre : '';
+  const preFails = Number(await flag('preflight_fails')) || 0;
+  const prePaused = preNew && preFails >= 10;
+  if (!items.length && !paused && !preNew) return { sent: false };
   const lines: string[] = [];
+  if (preNew) lines.push(`ÖN KONTROL ARIZASI: Bir okur satın al düğmesine bastığında teslim sistemi çalışmıyordu (${preNew}). Okur ödeme sayfasına gönderilmedi, parası alınmadı. Peş peşe başarısız kontrol: ${preFails}.${prePaused ? ' 10 kontrol üst üste başarısız olduğu için SATIŞ DURDURULDU; arıza giderilince yeniden açılmalı.' : ''}`);
   if (paused) lines.push(`SATIŞ DURDURULDU: Son ${FAIL_STREAK} satışın hiçbiri teslim edilemedi. Satın alma düğmesine basan okura "Satış kısa bir süre için durduruldu" yazıyor. Arıza giderilince satışı yeniden açmak gerekiyor; kendiliğinden açılmaz.`);
   lines.push(...items.map((i) => i.line));
-  const subject = paused ? 'ACİL: Satış durduruldu, satışlar teslim edilemiyor'
+  const subject = paused || prePaused ? 'ACİL: Satış durduruldu, satışlar teslim edilemiyor'
+    : preNew ? 'ACİL: Teslim sistemi arızalı (ödeme alınmadı)'
     : faults >= 2 ? `ACİL: Satışlar teslim edilemiyor (${faults} arıza)`
     : `Automatic Paper bildirimi (${items.length})`;
   if (!(await sendMail(to, subject, lines))) return { sent: false };
   for (const i of items) await db.from('purchases').update({ alert_state: i.state }).eq('id', i.id);
+  if (preNew) await db.from('app_flags').upsert({ key: 'preflight_alerted', value: preNew, updated_at: new Date().toISOString() });
   return { sent: true };
 }
 

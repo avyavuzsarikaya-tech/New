@@ -6,6 +6,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const KEY = Deno.env.get('CREEM_API_KEY') || '';
 const API = Deno.env.get('CREEM_API') || 'https://api.creem.io';
+const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
 const ORIGINS = ['https://automaticpaper.com', 'https://www.automaticpaper.com'];
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
@@ -50,6 +51,41 @@ async function productFor(issue: { number: number; title: string; price: number;
   return String(match[0].id);
 }
 
+// Teslim zincirinin parçaları: sayının sesleri depoda mı, e-posta servisi (Resend) ayakta ve anahtar geçerli mi.
+// EPUB'un varlığı yukarıda ayrıca denetlenir; Creem ise ödeme oturumu açılırken kendiliğinden denetlenmiş olur.
+async function preflight(issueNo: number, lang: string): Promise<string | null> {
+  const { data: tracks, error } = await db.storage.from('audio').list(`issue-${pad2(issueNo)}-${lang}`);
+  if (error || !(tracks || []).some((t) => /\.mp3$/i.test(t.name))) return 'audio files missing';
+  if (!RESEND_API_KEY) return 'resend not configured';
+  // Boş bir gönderim isteği: anahtar geçerliyse Resend "eksik alan" (422/400) der, hiçbir e-posta gitmez.
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(6000),
+  }).catch(() => null);
+  if (!res) return 'resend unreachable';
+  if (res.status !== 422 && res.status !== 400) return `resend ${res.status}`;
+  return null;
+}
+
+// Ön kontrol sonucu kaydedilir: peş peşe 10 başarısız denetimde satış durur; son hata sana bildirilir (sweep).
+async function recordPreflight(fault: string | null) {
+  const { data } = await db.from('app_flags').select('value').eq('key', 'preflight_fails').maybeSingle();
+  const prev = Number(data?.value || 0);
+  const now = new Date().toISOString();
+  if (!fault) {
+    if (prev) await db.from('app_flags').upsert({ key: 'preflight_fails', value: '0', updated_at: now });
+    return;
+  }
+  const n = prev + 1;
+  await db.from('app_flags').upsert([
+    { key: 'preflight_fails', value: String(n), updated_at: now },
+    { key: 'preflight_error', value: `${now} ${fault}`, updated_at: now },
+    ...(n >= 10 ? [{ key: 'sales_paused', value: 'true', updated_at: now }] : []),
+  ]);
+}
+
 Deno.serve(async (req) => {
   const h = cors(req);
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { ...h, 'content-type': 'application/json' } });
@@ -77,6 +113,12 @@ Deno.serve(async (req) => {
 
   const productId = await productFor(issue as any);
   if (!productId) return json({ error: 'product' }, 503);
+
+  // Ön kontrol: teslim zinciri şu an çalışmıyorsa okur ödeme sayfasına hiç gönderilmez, parası alınmaz.
+  const fault = await preflight(issueNo, lang);
+  await recordPreflight(fault);
+  if (fault) return json({ error: 'unavailable' }, 503);
+  if (b?.check === true) return json({ ok: true }); // yalnızca denetim (deneme için); ödeme oturumu açılmaz
 
   // Aynı adres ve aynı dil için son yarım saatte açılmış, ödenmemiş bir oturum varsa onu kullan.
   const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();

@@ -382,7 +382,7 @@
         .catch(function (e) {
           submitBtn.disabled = false;
           submitBtn.textContent = label;
-          showErr(e && e.code === 'paused' ? buyForm.dataset.errPaused : buyForm.dataset.errServer, []);
+          showErr(e && e.code === 'paused' ? buyForm.dataset.errPaused : e && e.code === 'unavailable' ? buyForm.dataset.errUnavailable : buyForm.dataset.errServer, []);
         });
     });
   }
