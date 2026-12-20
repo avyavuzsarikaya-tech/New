@@ -1,6 +1,7 @@
 // Teslim: ödemesi alınmış ama e-postası gitmemiş satın almaları bulur, sayıyı e-postayla gönderir.
 // Girdi almaz; yalnızca sıradaki kayıtları işler. Ödeme bildirimi gelince çağrılır, başarısız gönderim için yeniden çağrılabilir.
 // Sayı, e-postaya ekli EPUB dosyası olarak gider (indirme bağlantısı yok): e-posta gönderilince teslim tamamlanır.
+// Yazıların sesleri de "audio" kovasındaki issue-XX-dil/ klasöründen, dosya adlarıyla (ör. "01 Climate.mp3") ayrıca MP3 eki olarak gider.
 // Dosya posta sağlayıcısına kısa ömürlü imzalı adresle verilir; e-posta alıcıya dosya ekli olarak ulaşır.
 // Gönderilen dosyanın parmak izi (SHA-256) satın alma kaydına yazılır; okurun dosyası sonradan bununla karşılaştırılır.
 // E-postada sitedeki "İade ve yenisi" bölümünün bağlantısı vardır; okura özel bağlantı yoktur.
@@ -20,31 +21,31 @@ const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toStr
 const T = {
   en: {
     ready: 'Your issue is attached to this email.',
-    what: 'EPUB e-book with audio. Every article in full.',
-    file: 'Attached file:',
-    listen: "Every article is narrated. For audio playback, your reading app must support importing files from your device and playing the audio in imported files (EPUB3 Media Overlays). (For example, Google Play Books does not support audio playback in books uploaded from outside its own store.) If your app supports it, the sentence being read will also be highlighted during playback.",
+    what: 'EPUB e-book with audio, and an MP3 file for each article. Every article in full.',
+    file: 'Attached files:',
+    listen: "Every article is narrated. For audio playback, your reading app must support importing files from your device and playing the audio in imported files (EPUB3 Media Overlays). (For example, Google Play Books does not support audio playback in books uploaded from outside its own store.) In case your app does not support audio playback from within the EPUB, the narration of each article is also attached to this email as a separate MP3 file. If your app supports it, the sentence being read will also be highlighted during playback.",
     keep: 'The file carries no lock, and the copy you bought is yours. Please save it on your device.',
     help: 'If the file does not open, or you want it sent again, enter this email address in the Refunds and new copies section on our site:',
     helpLink: 'Refunds and new copies',
   },
   tr: {
     ready: 'Sayınız bu e-postanın ekindedir.',
-    what: 'Sesli EPUB e-kitap. Bütün yazıların tamamı.',
-    file: 'Ekli dosya:',
-    listen: "Yazıların hepsi seslendirilmiştir. Sesli oynatma için okuma uygulamanızın cihazınızdan dosya yüklemeyi ve yüklenen dosyanın sesli oynatılmasını (EPUB3 Media Overlays) desteklemesi gerekir. (Örneğin Google Play Kitaplar, kendi mağazası dışından yüklenen kitaplarda sesli oynatmayı desteklemez.) Uygulamanız destekliyorsa sesli okumayla birlikte okunan cümle de vurgulanacaktır.",
+    what: 'Sesli EPUB e-kitap ve her yazı için bir MP3 dosyası. Bütün yazıların tamamı.',
+    file: 'Ekli dosyalar:',
+    listen: "Yazıların hepsi seslendirilmiştir. Sesli oynatma için okuma uygulamanızın cihazınızdan dosya yüklemeyi ve yüklenen dosyanın sesli oynatılmasını (EPUB3 Media Overlays) desteklemesi gerekir. (Örneğin Google Play Kitaplar, kendi mağazası dışından yüklenen kitaplarda sesli oynatmayı desteklemez.) Uygulamanız EPUB içinden sesli oynatmayı desteklemezse diye her yazının sesi ayrıca MP3 dosyası olarak da bu e-postaya eklenmiştir. Uygulamanız destekliyorsa sesli okumayla birlikte okunan cümle de vurgulanacaktır.",
     keep: 'Dosya kilitsizdir ve satın aldığınız kopya sizindir. Lütfen cihazınıza kaydedin.',
     help: 'Dosya açılmazsa ya da yeniden gönderilmesini isterseniz sitemizdeki İade ve yenisi bölümüne bu e-posta adresini yazın:',
     helpLink: 'İade ve yenisi',
   },
 };
 
-function compose(p: { issue: number; lang: string }, title: string, filename: string) {
+function compose(p: { issue: number; lang: string }, title: string, filenames: string[]) {
   const lang = p.lang === 'tr' ? 'tr' : 'en';
   const t = T[lang];
   const label = `Automatic Paper · ${lang === 'tr' ? 'Sayı' : 'Issue'} ${pad2(p.issue)}`;
   const orderUrl = `${SITE}${lang === 'tr' ? '/tr' : ''}/refunds/#help`;
   const textBody = [
-    t.ready, '', title, t.what, `${t.file} ${filename}`,
+    t.ready, '', title, t.what, t.file, ...filenames,
     '', t.listen, '', t.keep, '', t.help, orderUrl, '', 'Automatic Paper',
   ].join('\n');
   const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#ffffff;color:#111111;font-family:Georgia,'Times New Roman',serif;">
@@ -53,7 +54,7 @@ function compose(p: { issue: number; lang: string }, title: string, filename: st
   <p style="font-size:17px;margin:0 0 20px;">${esc(t.ready)}</p>
   <p style="font-size:26px;line-height:1.2;font-weight:bold;margin:0 0 6px;">${esc(title)}</p>
   <p style="font-size:15px;color:#444444;margin:0 0 6px;">${esc(t.what)}</p>
-  <p style="font-size:15px;color:#444444;margin:0 0 28px;">${esc(t.file)} ${esc(filename)}</p>
+  <p style="font-size:15px;color:#444444;margin:0 0 28px;">${esc(t.file)}<br>${filenames.map(esc).join('<br>')}</p>
   <p style="font-size:15px;line-height:1.6;margin:0 0 20px;padding:14px 16px;background:#f3f1ec;border-left:3px solid #b4500f;">${esc(t.listen)}</p>
   <p style="font-size:15px;line-height:1.6;margin:0 0 20px;">${esc(t.keep)}</p>
   <p style="font-size:15px;line-height:1.6;margin:0 0 8px;">${esc(t.help)}</p>
@@ -100,16 +101,26 @@ Deno.serve(async () => {
       sum = await fingerprint(name, obj?.updated_at || obj?.created_at || null).catch(() => null);
       const filename = `Automatic-Paper-${pad2(p.issue)}-${main}.epub`;
       const { data: signed, error: signErr } = await db.storage.from('epub').createSignedUrl(name, 3600);
+      // Yazıların sesleri: klasördeki MP3'ler, ad sırasıyla.
+      const folder = `issue-${pad2(p.issue)}-${main}`;
+      const { data: tracks } = await db.storage.from('audio').list(folder, { sortBy: { column: 'name', order: 'asc' } });
+      const mp3s = (tracks || []).filter((f) => /\.mp3$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+      const audio: { filename: string; path: string }[] = [];
+      for (const f of mp3s) {
+        const { data: s } = await db.storage.from('audio').createSignedUrl(`${folder}/${f.name}`, 3600);
+        if (s) audio.push({ filename: f.name, path: s.signedUrl });
+      }
       if (signErr || !signed) err = 'file address could not be made';
+      else if (audio.length !== mp3s.length) err = 'audio address could not be made';
       else {
-        const m = compose(p, issue?.title || `Issue ${pad2(p.issue)}`, filename);
+        const m = compose(p, issue?.title || `Issue ${pad2(p.issue)}`, [filename, ...audio.map((a) => a.filename)]);
         try {
           const res = await fetch('https://api.resend.com/emails', {
             method: 'POST',
             headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json', 'idempotency-key': `purchase-${p.id}-r${p.resend_count || 0}-${p.mail_attempts}` },
             body: JSON.stringify({
               from: MAIL_FROM, to: [p.email], reply_to: CONTACT, subject: m.subject, text: m.text, html: m.html,
-              attachments: [{ filename, path: signed.signedUrl }],
+              attachments: [{ filename, path: signed.signedUrl }, ...audio],
             }),
           });
           const body = await res.json().catch(() => ({}));
