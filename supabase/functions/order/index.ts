@@ -6,8 +6,8 @@
 //  - check  : okur kendisine gelen dosyayı seçer; parmak izi (SHA-256) okurun cihazında çıkarılır, dosya buraya gelmez.
 //             Gelen iz, o satın almada gönderilen dosyaların izleriyle (sent_files) karşılaştırılır.
 //             Tutarsa dosya sağlam ulaşmıştır; tutmazsa dosya bozuk sayılır ve okura iki seçenek açılır.
-//  - download : sayı posta kutusuna ulaşamadıysa okur dosyaları buradan hemen indirebilir (10 dakikalık bağlantılar).
-//             İndirince teslim tamamlanır ve para iadesi seçeneği kapanır (okur bunu onaylayarak indirir).
+//  - download : okur dosyaları buradan hemen indirebilir (10 dakikalık bağlantılar): sayı posta kutusuna ulaşamadıysa
+//             (indirince teslim tamamlanır ve para iadesi seçeneği kapanır; okur bunu onaylayarak indirir) ya da sayı teslim edilmişse.
 //  - refund : para iadesi ödeme aracısına (Creem ya da Shopier) kendiliğinden bildirilir; para ödeyen karta döner
 //
 // Karar okurun elindeki dosyaya değil, bizim kayıtlarımıza ve e-posta sağlayıcısının bildirimine göre verilir:
@@ -115,8 +115,9 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
     inboxAt: p.inbox_at || null,
     canResend: paidLike && !sending && p.resend_count < MAX_RESENDS,
     canRefund: !!reason,
-    // Hemen indir: sayı posta kutusuna ulaşamadıysa (ya da daha önce buradan indirildiyse yeniden).
-    canDownload: (notDelivered || downloaded) && (p.download_count || 0) < MAX_DOWNLOADS,
+    // Hemen indir: sayı posta kutusuna ulaşamadıysa (indirince iade kapanır), daha önce buradan indirildiyse,
+    // ya da sayı teslim edilmişse (dosyası elinde olmayan ya da açamayan okur için; iade zaten yok).
+    canDownload: (notDelivered || downloaded || (p.status === 'delivered' && !reason)) && (p.download_count || 0) < MAX_DOWNLOADS,
     // Dosya karşılaştırması: sayı gönderilmiş ve teslim edilmişse, henüz bir seçenek açılmamışsa.
     canCheck: p.status === 'delivered' && !reason && Array.isArray(p.sent_files) && p.sent_files.length > 0 && (p.check_count || 0) < MAX_CHECKS,
     // Gönderdiğimiz dosyaların parmak izleri (EPUB ve MP3'ler).

@@ -425,7 +425,7 @@
           .catch(function () { swap({}, ht.error); });
       });
       if (o.canDownload) mk('btn-solid', ht.download, function (b) {
-        if (o.state !== 'downloaded' && !window.confirm(ht.downloadConfirm)) return;
+        if (o.state === 'not_delivered' && !window.confirm(ht.downloadConfirm)) return;
         b.disabled = true; b.textContent = ht.downloading;
         hPost({ action: 'download', id: o.id })
           .then(function (d) {
