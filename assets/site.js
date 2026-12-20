@@ -448,6 +448,13 @@
           .then(function (d) { swap(d, d.refunded ? ht.refundDone : ht.error); })
           .catch(function () { swap({}, ht.error); });
       });
+      // Sayı sağlam ulaşmışsa para iadesi doğrudan açılmaz: "Para iadesi iste" okuru dosya karşılaştırmasına götürür.
+      if (o.canCheck && !o.canRefund) mk('btn-line', ht.refundAsk, function () {
+        var box = $('.order-check', el); if (!box) return;
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        box.classList.add('is-focus'); setTimeout(function () { box.classList.remove('is-focus'); }, 2000);
+        var f = $('input[type=file]', box); if (f) setTimeout(function () { f.focus(); }, 400);
+      });
       if (acts.children.length) el.appendChild(acts);
       if (o.canCheck) el.appendChild(hCheck(o, swap));
       return el;

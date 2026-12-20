@@ -560,6 +560,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 .order-result { margin: 18px 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: var(--paper-2); font-family: var(--serif); font-size: 17px; line-height: 1.6; }
 .order-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .order-check { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line, #ddd4c6); }
+.order-check { transition: background-color .4s; scroll-margin-top: 80px; }
+.order-check.is-focus { background: var(--paper-2); }
 .order-check p { margin: 0 0 10px; }
 .order-check-title { font-weight: 600; }
 .order-check-what { font-size: 14px; color: var(--muted, #555); }
