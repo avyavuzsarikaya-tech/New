@@ -107,15 +107,15 @@ Deno.serve(async (req) => {
   const { data: issue } = await db.from('issues').select('number, title, price, currency, creem_product_id').eq('number', issueNo).maybeSingle();
   if (!issue || !issue.price) return json({ error: 'not for sale' }, 503);
 
-  // Alıcının seçtiği dildeki dosya yoksa ödeme hiç başlatılmaz: kimse seçmediği dilin parasını ödemez.
-  const { data: files } = await db.storage.from('epub').list('', { search: `issue-${pad2(issueNo)}-` });
-  if (!files?.some((f) => f.name === `issue-${pad2(issueNo)}-${lang}.epub`)) return json({ error: 'no file' }, 503);
-
-  const productId = await productFor(issue as any);
-  if (!productId) return json({ error: 'product' }, 503);
-
   // Ön kontrol: teslim zinciri şu an çalışmıyorsa okur ödeme sayfasına hiç gönderilmez, parası alınmaz.
-  const fault = await preflight(issueNo, lang);
+  // Alıcının seçtiği dildeki EPUB yoksa da ödeme başlatılmaz: kimse teslim edilemeyecek bir sayının parasını ödemez.
+  const { data: testFlag } = await db.from('app_flags').select('value').eq('key', 'preflight_test').maybeSingle();
+  const { data: files } = await db.storage.from('epub').list('', { search: `issue-${pad2(issueNo)}-` });
+  const epubOk = testFlag?.value !== 'epub' && !!files?.some((f) => f.name === `issue-${pad2(issueNo)}-${lang}.epub`);
+  const productId = epubOk ? await productFor(issue as any) : null;
+  const fault = !epubOk ? `epub file missing (issue-${pad2(issueNo)}-${lang}.epub)${testFlag?.value === 'epub' ? ' [TEST]' : ''}`
+    : !productId ? 'creem product not found'
+    : await preflight(issueNo, lang);
   await recordPreflight(fault);
   if (fault) return json({ error: 'unavailable' }, 503);
   if (b?.check === true) return json({ ok: true }); // yalnızca denetim (deneme için); ödeme oturumu açılmaz
