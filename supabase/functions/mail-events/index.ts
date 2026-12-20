@@ -2,6 +2,7 @@
 // Bildirim, Resend'in imzasıyla (RESEND_WEBHOOK_SECRET) doğrulanır; imzası tutmayan bildirim yok sayılır.
 //  - Ulaştı (delivered)              → satın almaya "posta kutusuna sağlam ulaştı" ve tarihi yazılır. Teslim tamamdır.
 //  - Ulaşamadı (bounced / failed)    → teslim olmamıştır; Creem ödemesi kendiliğinden iade edilir.
+//    (Sayı bu siparişte daha önce ulaşmışsa iade yapılmaz; yalnızca yenisinin ulaşmadığı kaydedilir.)
 // Yalnızca o satın almanın en son gönderilen e-postası dikkate alınır (mail_id).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
@@ -52,7 +53,7 @@ Deno.serve(async (req) => {
   const mailId = String(ev?.data?.email_id || '');
   if (!/^[A-Za-z0-9-]{8,80}$/.test(mailId)) return json({ ok: true, ignored: 'no email id' });
 
-  const { data: p } = await db.from('purchases').select('id, status, mail_id, inbox_status').eq('mail_id', mailId).maybeSingle();
+  const { data: p } = await db.from('purchases').select('id, status, mail_id, inbox_status, first_inbox_at').eq('mail_id', mailId).maybeSingle();
   if (!p) return json({ error: 'not found yet' }, 503); // e-posta kaydı henüz yazılmamış olabilir; Resend yeniden dener
 
   const last = String(ev?.type || '');
@@ -64,7 +65,10 @@ Deno.serve(async (req) => {
     return json({ ok: true, inbox: 'delivered' });
   }
   if (LOST.includes(last)) {
-    if (p.status === 'delivered' || p.status === 'paid') {
+    if (p.first_inbox_at) {
+      // Sayı bu siparişte daha önce posta kutusuna ulaşmıştı; teslim tamamdır. Yalnızca yenisinin ulaşmadığı kaydedilir.
+      await db.from('purchases').update({ inbox_status: 'bounced', mail_error: `inbox: ${last}` }).eq('id', p.id).eq('mail_id', mailId);
+    } else if (p.status === 'delivered' || p.status === 'paid') {
       await db.from('purchases').update({ inbox_status: 'bounced', status: 'mail_failed', mail_attempts: 5, mail_error: `inbox: ${last}` }).eq('id', p.id).eq('mail_id', mailId);
       await refundCreem(p.id);
     }

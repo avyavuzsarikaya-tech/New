@@ -10,7 +10,6 @@ image: /uploads/issue-01/climate.jpg
 image_alt: "Ufuktan doğan güneşin önünde çatlamış toprak, kurumuş bir ağaç ve tüten fabrikalar"
 minutes: 5
 words: 1108
-featured: true
 sources:
   - title: "UNEP – Emissions Gap Report 2026"
     url: "https://www.unep.org/en/publications/report/emissions-gap-report-2026"

@@ -26,7 +26,7 @@ const RESEND_GAP_MS = 2 * 60 * 1000; // aynı siparişe iki gönderim arasında 
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e) && e.length <= 254;
 const SHOWN = ['paid', 'delivered', 'mail_failed', 'refunding', 'refunded'];
-const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at';
+const COLS = 'id, created_at, email, issue, lang, status, source, external_id, order_total, mail_attempts, resend_count, mailed_at, paid_at, mail_id, inbox_status, inbox_at, first_inbox_at, note';
 const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
 const LOST = ['bounced', 'failed', 'canceled'];
 
@@ -40,6 +40,11 @@ async function refreshInbox(p: any) {
     const at = new Date().toISOString();
     await db.from('purchases').update({ inbox_status: 'delivered', inbox_at: at }).eq('id', p.id).eq('mail_id', p.mail_id);
     return { ...p, inbox_status: 'delivered', inbox_at: at };
+  }
+  if (LOST.includes(ev) && p.first_inbox_at) {
+    // Daha önce ulaşmış bir siparişin yenisi ulaşmadı: teslim yine tamamdır.
+    await db.from('purchases').update({ inbox_status: 'bounced', mail_error: `inbox: ${ev}` }).eq('id', p.id).eq('mail_id', p.mail_id);
+    return { ...p, inbox_status: 'bounced' };
   }
   if (LOST.includes(ev)) {
     await db.from('purchases').update({ inbox_status: 'bounced', status: 'mail_failed', mail_attempts: 5, mail_error: `inbox: ${ev}` }).eq('id', p.id).eq('mail_id', p.mail_id);
@@ -65,7 +70,7 @@ async function view(p0: any, titles: Map<number, { title: string; refund_open: b
   const sending = p.status === 'paid' || (p.status === 'mail_failed' && p.mail_attempts < 5);
   const notDelivered = p.status === 'mail_failed' && p.mail_attempts >= 5;
   const reason = !paidLike ? null : notDelivered ? 'not_delivered' : issue?.refund_open ? 'issue_defect' : null;
-  const state = p.status === 'refunded' ? 'refunded'
+  const state = p.status === 'refunded' ? (String(p.note || '').startsWith('auto refund') ? 'auto_refunded' : 'refunded')
     : p.status === 'refunding' ? 'refunding'
     : reason ? reason
     : sending ? 'sending'
