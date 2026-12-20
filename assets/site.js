@@ -387,87 +387,71 @@
     });
   }
 
-  /* ---------- Sipariş sayfası: dosya denetimi, yenisini gönder, para iadesi ---------- */
-  var orderBox = $('[data-order]');
-  if (orderBox) {
-    var od = {};
-    try { od = JSON.parse(($('#order-data') || {}).textContent || '{}'); } catch (err) { od = {}; }
-    var ot = od.t || {}, oEnd = od.endpoint || '';
-    var oMsg = $('.order-msg', orderBox), oMain = $('.order-main', orderBox), oNoLink = $('.order-nolink', orderBox);
-    var oResult = $('[data-o-result]', orderBox), oCheck = $('[data-o-check]', orderBox);
-    var oFile = $('.order-file', orderBox), oVerify = $('[data-o-verify]', orderBox);
-    var oResend = $('[data-o-resend]', orderBox), oRefund = $('[data-o-refund]', orderBox);
-    var token = new URLSearchParams(location.search).get('t') || '';
-    var say = function (txt) { oMsg.textContent = txt || ''; oMsg.hidden = !txt; };
-    var post = function (body) {
-      return fetch(oEnd, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok && !d.issue) throw new Error('http ' + r.status); return d; }); });
+  /* ---------- İade ve yenisi: e-posta adresiyle satın almalar, yenisini gönder, para iadesi ---------- */
+  var helpBox = $('[data-refund-help]');
+  if (helpBox) {
+    var hd = {};
+    try { hd = JSON.parse(($('#help-data') || {}).textContent || '{}'); } catch (err) { hd = {}; }
+    var ht = hd.t || {}, hEnd = hd.endpoint || '';
+    var hForm = $('[data-help-form]', helpBox), hInput = $('#help-email', helpBox);
+    var hMsg = $('.order-msg', helpBox), hList = $('[data-help-orders]', helpBox);
+    var hEmail = '';
+    var hSay = function (txt) { hMsg.textContent = txt || ''; hMsg.hidden = !txt; };
+    var hPost = function (body) {
+      body.email = hEmail;
+      return fetch(hEnd, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { d._status = r.status; if (!r.ok && !d.order) throw new Error('http ' + r.status); return d; }); });
     };
-    var show = function (d, note) {
-      say('');
-      oMain.hidden = false;
-      $('[data-o-title]', orderBox).textContent = d.title || '';
-      $('[data-o-email]', orderBox).textContent = (ot.sentTo || '') + ': ' + (d.email || '');
-      var lines = [];
-      if (d.status === 'refunded') lines.push(ot.refunded);
-      else if (d.status === 'refunding') lines.push(ot.refunding);
-      else {
-        if (d.check && ot.result && ot.result[d.check] && !(d.check === 'damaged' && d.refundReason !== 'damaged')) lines.push(ot.result[d.check]);
-        if (d.canRefund && d.refundReason && d.refundReason !== 'damaged' && ot.reason) lines.push(ot.reason[d.refundReason]);
-      }
-      if (note) lines.push(note);
-      oResult.textContent = lines.filter(Boolean).join(' ');
-      oResult.hidden = !oResult.textContent;
-      oCheck.hidden = !d.canCheck || d.canRefund;
-      oResend.hidden = !d.canResend;
-      oRefund.hidden = !d.canRefund;
+    var hDate = function (s) { try { return new Intl.DateTimeFormat(hd.locale || undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(s)); } catch (e) { return ''; } };
+    var hCard = function (o, note) {
+      var el = document.createElement('div');
+      el.className = 'help-order';
+      var head = document.createElement('div'); head.className = 'buy-item';
+      var txt = document.createElement('div'); txt.className = 'buy-item-text';
+      var t1 = document.createElement('p'); t1.className = 'buy-item-title'; t1.textContent = o.title;
+      var t2 = document.createElement('p'); t2.className = 'buy-item-what'; t2.textContent = [hDate(o.date), o.lang === 'tr' ? 'Türkçe' : 'English'].filter(Boolean).join(' · ');
+      txt.appendChild(t1); txt.appendChild(t2); head.appendChild(txt); el.appendChild(head);
+      var res = document.createElement('p'); res.className = 'order-result';
+      res.textContent = [(ht.state || {})[o.state] || '', note || ''].filter(Boolean).join(' ');
+      el.appendChild(res);
+      var acts = document.createElement('div'); acts.className = 'order-actions';
+      var mk = function (cls, label, fn) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn buy-submit ' + cls; b.textContent = label; b.addEventListener('click', function () { fn(b); }); acts.appendChild(b); };
+      var swap = function (d, n) { el.replaceWith(hCard(d.order || o, n)); };
+      if (o.canResend) mk('btn-line', ht.resend, function (b) {
+        b.disabled = true; b.textContent = ht.resending;
+        hPost({ action: 'resend', id: o.id })
+          .then(function (d) { swap(d, d.sent ? ht.resent : (d._status === 429 ? ht.wait : ht.error)); })
+          .catch(function () { swap({}, ht.error); });
+      });
+      if (o.canRefund) mk('btn-solid', ht.refund, function (b) {
+        if (!window.confirm(ht.refundConfirm)) return;
+        b.disabled = true;
+        hPost({ action: 'refund', id: o.id })
+          .then(function (d) { swap(d, d.refunded ? ht.refundDone : ht.error); })
+          .catch(function () { swap({}, ht.error); });
+      });
+      if (acts.children.length) el.appendChild(acts);
+      return el;
     };
-    var busy = function (btn, on, label) { btn.disabled = on; if (label) btn.textContent = label; };
-
-    if (!oEnd) say(ot.error);
-    else if (!/^[a-f0-9]{32,64}$/.test(token)) {
-      say('');
-      oNoLink.hidden = false;
-      var lf = $('[data-order-link]', orderBox), le = $('#order-email', orderBox);
-      lf.addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        var email = String(le.value || '').trim().toLowerCase();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { le.classList.add('is-bad'); le.focus(); return; }
-        le.classList.remove('is-bad');
-        var btn = $('button', lf); busy(btn, true);
-        post({ action: 'link', email: email, lang: od.lang })
-          .then(function () { say(ot.linkSent); lf.hidden = true; })
-          .catch(function () { say(ot.error); busy(btn, false); });
-      });
-    } else {
-      post({ action: 'status', t: token }).then(function (d) { if (!d.issue) throw new Error('nf'); show(d); })
-        .catch(function () { say(ot.notFound); });
-
-      oVerify.addEventListener('click', function () {
-        var f = oFile.files && oFile.files[0];
-        if (!f) { oResult.textContent = ot.chooseFirst; oResult.hidden = false; return; }
-        var label = oVerify.textContent; busy(oVerify, true, ot.checking);
-        fetch(oEnd + '?action=verify&t=' + encodeURIComponent(token), { method: 'POST', headers: { 'content-type': 'application/octet-stream' }, body: f })
-          .then(function (r) { return r.ok ? r.json() : Promise.reject(new Error('http ' + r.status)); })
-          .then(function (d) { busy(oVerify, false, label); show(d); })
-          .catch(function () { busy(oVerify, false, label); oResult.textContent = ot.error; oResult.hidden = false; });
-      });
-
-      oResend.addEventListener('click', function () {
-        var label = oResend.textContent; busy(oResend, true, ot.resending);
-        post({ action: 'resend', t: token })
-          .then(function (d) { busy(oResend, false, label); show(d, d.sent ? ot.resent : ot.error); })
-          .catch(function () { busy(oResend, false, label); oResult.textContent = ot.error; oResult.hidden = false; });
-      });
-
-      oRefund.addEventListener('click', function () {
-        if (!window.confirm(ot.refundConfirm)) return;
-        busy(oRefund, true);
-        post({ action: 'refund', t: token })
-          .then(function (d) { busy(oRefund, false); show(d, d.refunded ? ot.refundDone : ot.error); })
-          .catch(function () { busy(oRefund, false); oResult.textContent = ot.error; oResult.hidden = false; });
-      });
-    }
+    hForm.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var email = String(hInput.value || '').trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { hInput.classList.add('is-bad'); hSay(ht.invalid); hInput.focus(); return; }
+      hInput.classList.remove('is-bad');
+      if (!hEnd) { hSay(ht.error); return; }
+      hEmail = email;
+      var btn = $('button', hForm); btn.disabled = true;
+      hList.innerHTML = ''; hSay(ht.loading);
+      hPost({ action: 'lookup' })
+        .then(function (d) {
+          btn.disabled = false;
+          var list = d.orders || [];
+          if (!list.length) { hSay(ht.none); return; }
+          hSay('');
+          list.forEach(function (o) { hList.appendChild(hCard(o)); });
+        })
+        .catch(function () { btn.disabled = false; hSay(ht.error); });
+    });
   }
 
   // Dil seçim kutusu: seçilen dilin sayfasına geç

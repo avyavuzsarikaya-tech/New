@@ -552,13 +552,13 @@ h1, h2, h3, h4 { margin: 0; font-weight: 500; }
 /* Sipariş sayfası */
 .order-text { margin: 0 0 20px; font-family: var(--serif); font-size: 17.5px; line-height: 1.6; }
 .order-msg { margin: 0 0 20px; font-family: var(--serif); font-size: 17px; line-height: 1.6; }
-.order-msg[hidden], .order-result[hidden] { display: none; }
-.order-page .buy-item { margin-bottom: 8px; }
-.order-file { display: block; width: 100%; margin: 4px 0 16px; font: inherit; font-size: 16px; }
-.order-check .buy-submit { width: 100%; margin-bottom: 16px; }
-.order-result { margin: 24px 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: var(--paper-2); font-family: var(--serif); font-size: 17px; line-height: 1.6; }
+.order-msg[hidden] { display: none; }
+.refund-help { margin-top: 8px; margin-bottom: 72px; padding-top: 32px; border-top: 2px solid var(--ink); }
+.refund-help h2 { font-family: var(--serif-display); font-size: 30px; line-height: 1.1; margin-bottom: 14px; }
+.help-order { margin-top: 28px; }
+.help-order .buy-item { padding: 16px 0; }
+.order-result { margin: 18px 0; padding: 14px 16px; border-left: 3px solid var(--accent); background: var(--paper-2); font-family: var(--serif); font-size: 17px; line-height: 1.6; }
 .order-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-.order-actions [hidden] { display: none; }
 
 /* Sayının içeriği: satın alma ve sayı sayfası */
 .issue-details { margin: 28px 0; }

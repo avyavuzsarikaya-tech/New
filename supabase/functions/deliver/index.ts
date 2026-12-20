@@ -3,7 +3,7 @@
 // Sayı, e-postaya ekli EPUB dosyası olarak gider (indirme bağlantısı yok): e-posta gönderilince teslim tamamlanır.
 // Dosya posta sağlayıcısına kısa ömürlü imzalı adresle verilir; e-posta alıcıya dosya ekli olarak ulaşır.
 // Gönderilen dosyanın parmak izi (SHA-256) satın alma kaydına yazılır; okurun dosyası sonradan bununla karşılaştırılır.
-// E-postada okurun sipariş sayfasının bağlantısı vardır: yenisini isteme ve dosya denetimi oradan yapılır.
+// E-postada sitedeki "İade ve yenisi" bölümünün bağlantısı vardır; okura özel bağlantı yoktur.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -24,8 +24,8 @@ const T = {
     file: 'Attached file:',
     listen: 'Every article is narrated. On Android, BookFusion, Colibrio Reader and Reasily support audio playback. On Apple devices, you can use Apple Books; on iPhone, EPUB Player also works. Google Play Books supports audio playback only for books downloaded from its own store. You can also try audio playback in another app you already use. If your app supports it, the sentence being read will also be highlighted during playback.',
     keep: 'The file carries no lock, and the copy you bought is yours. Please save it on your device.',
-    help: 'If the file does not open, or you want it sent again, use your order page:',
-    helpLink: 'Your order page',
+    help: 'If the file does not open, or you want it sent again, enter this email address in the Refunds and new copies section on our site:',
+    helpLink: 'Refunds and new copies',
   },
   tr: {
     ready: 'Sayınız bu e-postanın ekindedir.',
@@ -33,16 +33,16 @@ const T = {
     file: 'Ekli dosya:',
     listen: "Yazıların hepsi seslendirilmiştir. Android'de BookFusion, Colibrio Reader ve Reasily sesli oynatmayı destekliyor. Apple cihazlarda Apple Books'u, iPhone'da ayrıca EPUB Player'ı kullanabilirsiniz. Google Play Kitaplar sesli oynatmayı yalnızca kendi mağazasından indirilen kitaplar için destekler. Sesli oynatmayı kendi kullanmakta olduğunuz başka bir uygulamada da deneyebilirsiniz. Uygulamanız destekliyorsa sesli okumayla birlikte okunan cümle de vurgulanacaktır.",
     keep: 'Dosya kilitsizdir ve satın aldığınız kopya sizindir. Lütfen cihazınıza kaydedin.',
-    help: 'Dosya açılmazsa ya da yeniden gönderilmesini isterseniz sipariş sayfanızı kullanın:',
-    helpLink: 'Sipariş sayfanız',
+    help: 'Dosya açılmazsa ya da yeniden gönderilmesini isterseniz sitemizdeki İade ve yenisi bölümüne bu e-posta adresini yazın:',
+    helpLink: 'İade ve yenisi',
   },
 };
 
-function compose(p: { issue: number; lang: string; token: string }, title: string, filename: string) {
+function compose(p: { issue: number; lang: string }, title: string, filename: string) {
   const lang = p.lang === 'tr' ? 'tr' : 'en';
   const t = T[lang];
   const label = `Automatic Paper · ${lang === 'tr' ? 'Sayı' : 'Issue'} ${pad2(p.issue)}`;
-  const orderUrl = `${SITE}${lang === 'tr' ? '/tr' : ''}/order/?t=${p.token}`;
+  const orderUrl = `${SITE}${lang === 'tr' ? '/tr' : ''}/refunds/#help`;
   const textBody = [
     t.ready, '', title, t.what, `${t.file} ${filename}`,
     '', t.listen, '', t.keep, '', t.help, orderUrl, '', 'Automatic Paper',
@@ -79,7 +79,7 @@ Deno.serve(async () => {
   if (!RESEND_API_KEY) return json({ error: 'mail key missing' }, 503);
 
   const { data: rows, error } = await db.from('purchases')
-    .select('id, email, issue, lang, token, mail_attempts, resend_count')
+    .select('id, email, issue, lang, mail_attempts, resend_count')
     .in('status', ['paid', 'mail_failed']).lt('mail_attempts', MAX_ATTEMPTS)
     .order('id').limit(20);
   if (error) return json({ error: 'db' }, 500);

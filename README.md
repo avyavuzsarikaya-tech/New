@@ -65,11 +65,11 @@ npm run build
 npm run preview
 ```
 
-## Sipariş sayfası ve iade
+## İade ve yenisi
 
-- Satın alma e-postasında okurun sipariş sayfasının bağlantısı vardır (`/order/?t=...`). Bağlantısını kaybeden okur `/order/` sayfasında e-postasını yazar, bağlantı o adrese gider.
-- Sayfada okur elindeki dosyayı seçer; dosya, ona gönderilen dosyayla karşılaştırılır (dosya saklanmaz). Sonuç: **sağlam** (birebir aynı), **yarım inmiş** (e-postadaki ek sağlam), **bozuk** ya da **bizim dosyamız değil**.
-- Dosya bozuksa, sayı teslim edilemediyse ya da sayının kendi dosyasında kusur bulunduysa iki düğme açılır: **Yenisini gönder** ve **Para iadesi**. İade ödeme aracısına (Shopier ya da Creem) kendiliğinden bildirilir.
+- İade koşulları sayfasının (`/refunds/`) altında **İade ve yenisi** bölümü vardır (`#help`). Okur satın alırken kullandığı e-posta adresini yazar; kod, okura özel bağlantı ya da dosya istenmez. Satın alma e-postasında bu bölümün bağlantısı durur.
+- Karar okurun dosyasına değil kayıtlara göre verilir. Sayı teslim edilemediyse ya da sayının asıl dosyasında kusur bulunduysa iki düğme açılır: **Yenisini gönder** ve **Para iadesi**; seçim okurundur. Gönderilen dosya sağlamsa yalnızca **Yenisini gönder** açılır.
+- Sayı hep satın alınan adrese gider. Her satın almada bir kez iade yapılır; iade ödeme aracısına (Creem ya da Shopier) kendiliğinden bildirilir, para ödeyen karta döner.
 - Bir sayının dosyasında kusur bulunursa Supabase'de `issues` tablosunda o sayının `refund_open` alanı açılır; o sayıyı alan herkese iade düğmesi görünür.
 - Sunucu kodu `supabase/functions/` klasöründedir (`checkout`, `creem-webhook`, `order`, `deliver`).
 
