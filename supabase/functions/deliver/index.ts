@@ -1,0 +1,127 @@
+// Teslim: ödemesi alınmış ama e-postası gitmemiş satın almaları bulur, sayıyı e-postayla gönderir.
+// Girdi almaz; yalnızca sıradaki kayıtları işler. Ödeme bildirimi gelince çağrılır, başarısız gönderim için yeniden çağrılabilir.
+// Sayı, e-postaya ekli EPUB dosyası olarak gider (indirme bağlantısı yok): e-posta gönderilince teslim tamamlanır.
+// Dosya posta sağlayıcısına kısa ömürlü imzalı adresle verilir; e-posta alıcıya dosya ekli olarak ulaşır.
+// Gönderilen dosyanın parmak izi (SHA-256) satın alma kaydına yazılır; okurun dosyası sonradan bununla karşılaştırılır.
+// E-postada okurun sipariş sayfasının bağlantısı vardır: yenisini isteme ve dosya denetimi oradan yapılır.
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
+const db = createClient(SUPABASE_URL, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
+const MAIL_FROM = Deno.env.get('MAIL_FROM') || 'Automatic Paper <editor@automaticpaper.com>';
+const CONTACT = 'editor@automaticpaper.com';
+const SITE = 'https://automaticpaper.com';
+const MAX_ATTEMPTS = 5;
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const hex = (b: ArrayBuffer) => Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+
+const T = {
+  en: {
+    ready: 'Your issue is attached to this email.',
+    what: 'EPUB e-book with audio. Every article in full.',
+    file: 'Attached file:',
+    listen: 'Every article is narrated. On Android, BookFusion, Colibrio Reader and Reasily support audio playback. On Apple devices, you can use Apple Books; on iPhone, EPUB Player also works. Google Play Books supports audio playback only for books downloaded from its own store. You can also try audio playback in another app you already use. If your app supports it, the sentence being read will also be highlighted during playback.',
+    keep: 'The file carries no lock, and the copy you bought is yours. Please save it on your device.',
+    help: 'If the file does not open, or you want it sent again, use your order page:',
+    helpLink: 'Your order page',
+  },
+  tr: {
+    ready: 'Sayınız bu e-postanın ekindedir.',
+    what: 'Sesli EPUB e-kitap. Bütün yazıların tamamı.',
+    file: 'Ekli dosya:',
+    listen: "Yazıların hepsi seslendirilmiştir. Android'de BookFusion, Colibrio Reader ve Reasily sesli oynatmayı destekliyor. Apple cihazlarda Apple Books'u, iPhone'da ayrıca EPUB Player'ı kullanabilirsiniz. Google Play Kitaplar sesli oynatmayı yalnızca kendi mağazasından indirilen kitaplar için destekler. Sesli oynatmayı kendi kullanmakta olduğunuz başka bir uygulamada da deneyebilirsiniz. Uygulamanız destekliyorsa sesli okumayla birlikte okunan cümle de vurgulanacaktır.",
+    keep: 'Dosya kilitsizdir ve satın aldığınız kopya sizindir. Lütfen cihazınıza kaydedin.',
+    help: 'Dosya açılmazsa ya da yeniden gönderilmesini isterseniz sipariş sayfanızı kullanın:',
+    helpLink: 'Sipariş sayfanız',
+  },
+};
+
+function compose(p: { issue: number; lang: string; token: string }, title: string, filename: string) {
+  const lang = p.lang === 'tr' ? 'tr' : 'en';
+  const t = T[lang];
+  const label = `Automatic Paper · ${lang === 'tr' ? 'Sayı' : 'Issue'} ${pad2(p.issue)}`;
+  const orderUrl = `${SITE}${lang === 'tr' ? '/tr' : ''}/order/?t=${p.token}`;
+  const textBody = [
+    t.ready, '', title, t.what, `${t.file} ${filename}`,
+    '', t.listen, '', t.keep, '', t.help, orderUrl, '', 'Automatic Paper',
+  ].join('\n');
+  const html = `<!doctype html><html lang="${lang}"><body style="margin:0;background:#ffffff;color:#111111;font-family:Georgia,'Times New Roman',serif;">
+<div style="max-width:520px;margin:0 auto;padding:32px 24px;">
+  <p style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;margin:0 0 24px;">${esc(label)}</p>
+  <p style="font-size:17px;margin:0 0 20px;">${esc(t.ready)}</p>
+  <p style="font-size:26px;line-height:1.2;font-weight:bold;margin:0 0 6px;">${esc(title)}</p>
+  <p style="font-size:15px;color:#444444;margin:0 0 6px;">${esc(t.what)}</p>
+  <p style="font-size:15px;color:#444444;margin:0 0 28px;">${esc(t.file)} ${esc(filename)}</p>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 20px;padding:14px 16px;background:#f3f1ec;border-left:3px solid #b4500f;">${esc(t.listen)}</p>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 20px;">${esc(t.keep)}</p>
+  <p style="font-size:15px;line-height:1.6;margin:0 0 8px;">${esc(t.help)}</p>
+  <p style="font-size:15px;line-height:1.6;margin:0;"><a href="${esc(orderUrl)}" style="color:#b4500f;">${esc(t.helpLink)}</a></p>
+</div></body></html>`;
+  return { subject: `${title} · Automatic Paper`, text: textBody, html };
+}
+
+// Gönderilecek dosyanın parmak izi: dosya değişmediyse kayıttan, değiştiyse yeniden hesaplanır.
+async function fingerprint(name: string, updated: string | null) {
+  const { data: row } = await db.from('issue_files').select('sha256, storage_updated_at').eq('name', name).maybeSingle();
+  if (row && updated && row.storage_updated_at && new Date(row.storage_updated_at).getTime() === new Date(updated).getTime()) return row.sha256 as string;
+  const { data: blob } = await db.storage.from('epub').download(name);
+  if (!blob) return null;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const sum = hex(await crypto.subtle.digest('SHA-256', bytes));
+  await db.from('issue_files').upsert({ name, sha256: sum, size: bytes.length, storage_updated_at: updated });
+  return sum;
+}
+
+Deno.serve(async () => {
+  const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+  if (!RESEND_API_KEY) return json({ error: 'mail key missing' }, 503);
+
+  const { data: rows, error } = await db.from('purchases')
+    .select('id, email, issue, lang, token, mail_attempts, resend_count')
+    .in('status', ['paid', 'mail_failed']).lt('mail_attempts', MAX_ATTEMPTS)
+    .order('id').limit(20);
+  if (error) return json({ error: 'db' }, 500);
+
+  let sent = 0, failed = 0;
+  for (const p of rows || []) {
+    const { data: issue } = await db.from('issues').select('title').eq('number', p.issue).maybeSingle();
+    const { data: files } = await db.storage.from('epub').list('', { search: `issue-${pad2(p.issue)}-` });
+    const langs = (files || []).map((f) => f.name.replace(/^issue-\d+-|\.epub$/g, ''));
+    let ok = false, mailId: string | null = null, err = '', sum: string | null = null;
+    if (!langs.length) err = 'no file in storage';
+    else {
+      // Alıcının dilindeki dosya; yoksa eldeki dosya.
+      const want = p.lang === 'tr' ? 'tr' : 'en';
+      const main = langs.includes(want) ? want : langs[0];
+      const name = `issue-${pad2(p.issue)}-${main}.epub`;
+      const obj = (files || []).find((f) => f.name === name);
+      sum = await fingerprint(name, obj?.updated_at || obj?.created_at || null).catch(() => null);
+      const filename = `Automatic-Paper-${pad2(p.issue)}-${main}.epub`;
+      const { data: signed, error: signErr } = await db.storage.from('epub').createSignedUrl(name, 3600);
+      if (signErr || !signed) err = 'file address could not be made';
+      else {
+        const m = compose(p, issue?.title || `Issue ${pad2(p.issue)}`, filename);
+        try {
+          const res = await fetch('https://api.resend.com/emails', {
+            method: 'POST',
+            headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json', 'idempotency-key': `purchase-${p.id}-r${p.resend_count || 0}-${p.mail_attempts}` },
+            body: JSON.stringify({
+              from: MAIL_FROM, to: [p.email], reply_to: CONTACT, subject: m.subject, text: m.text, html: m.html,
+              attachments: [{ filename, path: signed.signedUrl }],
+            }),
+          });
+          const body = await res.json().catch(() => ({}));
+          ok = res.ok; mailId = body?.id || null;
+          if (!ok) err = `${res.status} ${body?.message || body?.name || ''}`.trim();
+        } catch (e) { err = String((e as Error)?.message || e); }
+      }
+    }
+    await db.from('purchases').update(ok
+      ? { status: 'delivered', mailed_at: new Date().toISOString(), mail_id: mailId, mail_error: null, mail_attempts: p.mail_attempts + 1, ...(sum ? { sent_sha256: sum } : {}) }
+      : { status: 'mail_failed', mail_error: err.slice(0, 500), mail_attempts: p.mail_attempts + 1 }).eq('id', p.id);
+    ok ? sent++ : failed++;
+  }
+  return json({ sent, failed });
+});

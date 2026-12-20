@@ -57,6 +57,7 @@ for (const lang of langs) {
   if (videos.length) page(`${P}${R.paths.video}`, R.videoPage(c, { videos, alt: allLangsAlt(R.paths.video) }));
   for (const id of R.legalIds) page(`${P}${R.paths.legal(id)}`, R.legalPage(c, { id, alt: allLangsAlt(R.paths.legal(id)) }));
   page(`${P}${R.paths.about}`, R.aboutPage(c, { alt: allLangsAlt(R.paths.about) }));
+  page(`${P}${R.paths.order}`, R.orderPage(c, { alt: allLangsAlt(R.paths.order) }));
   page(`${P}${R.paths.search}`, R.searchPage(c, { alt: allLangsAlt(R.paths.search) }));
   if (lang === langs[0]) page('404.html', R.notFoundPage(c));
 

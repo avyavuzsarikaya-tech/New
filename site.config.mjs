@@ -25,6 +25,9 @@ export default {
     endpoint: '',
   },
 
+  // Sipariş sayfası (/order/): okurun dosyasını denetleyen, yenisini gönderen ve para iadesini yapan adres.
+  orderEndpoint: 'https://sobcjcemzthuayhqajek.supabase.co/functions/v1/order',
+
   // Bülten kayıt formu (ör. Buttondown, Mailchimp form adresi). Boşsa form "Yakında" görünür.
   newsletterAction: '',
 
