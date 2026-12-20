@@ -57,6 +57,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
   if (!KEY) return json({ error: 'not configured' }, 503);
 
+  // Peş peşe teslim edilemeyen satışlarda satış kendiliğinden durdurulur (sweep); o sırada ödeme başlatılmaz.
+  const { data: pause } = await db.from('app_flags').select('value').eq('key', 'sales_paused').maybeSingle();
+  if (pause?.value === 'true') return json({ error: 'paused' }, 503);
+
   const b = await req.json().catch(() => null);
   const email = String(b?.email || '').trim().toLowerCase();
   const issueNo = Number(b?.issue);

@@ -4,7 +4,12 @@
 //     Ulaştıysa kaydedilir; ulaşmadıysa ya da bilgi alınamadıysa ödemenin tamamı kendiliğinden iade edilir.
 //     Ödemesi alındığı hâlde 5 dakikadır gönderilemeyen (takılı kalmış) satın almalar da iade edilir.
 //     Bu süre okura şart olarak yazılmaz; okur yalnızca "sayı ulaşmazsa paranız iade edilir" kuralını görür.
-//  2) İade bildirimi: kendiliğinden yapılan her iadede okura kısa, eksiz bir e-posta gider.
+//  2) Başarısız iade: Creem'e ulaşılamazsa iade 10 dakikada bir yeniden denenir; Creem düzelince birikenlerin
+//     hepsi kendiliğinden iade edilir. 3 gün boyunca olmazsa "elle bakılmalı" diye bildirilir.
+//  3) İade bildirimi: kendiliğinden yapılan her iadede okura kısa, eksiz bir e-posta gider.
+//  4) Satışı durdurma: son 10 satışın 10'u da teslim edilemediyse satış kendiliğinden durdurulur (app_flags.sales_paused).
+//     Kendiliğinden açılmaz; arıza giderilince elle açılır.
+//  5) Sana bildirim (app_flags.alert_email): her dakika, o dakikadaki olaylar tek e-postada.
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -13,9 +18,13 @@ const MAIL_FROM = Deno.env.get('MAIL_FROM') || 'Automatic Paper <editor@automati
 const CONTACT = 'editor@automaticpaper.com';
 const CREEM_API_KEY = Deno.env.get('CREEM_API_KEY') || '';
 const CREEM_API = Deno.env.get('CREEM_API') || 'https://api.creem.io';
-const WAIT_MIN = 5;
+const WAIT_MIN = 5;          // "ulaştı" bilgisinin beklendiği süre
+const RETRY_MIN = 10;        // başarısız iadenin yeniden denenme aralığı
+const GIVE_UP_DAYS = 3;      // bu süreden sonra iade elle yapılmak üzere bildirilir
+const FAIL_STREAK = 10;      // peş peşe bu kadar satış teslim edilemezse satış durur
 const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 const NOTICE = {
   tr: {
@@ -40,9 +49,25 @@ const NOTICE = {
   },
 };
 
+async function flag(key: string) {
+  const { data } = await db.from('app_flags').select('value').eq('key', key).maybeSingle();
+  return String(data?.value || '');
+}
+
 async function token() {
   const { data } = await db.from('app_secrets').select('value').eq('key', 'sweep_token').maybeSingle();
   return String(data?.value || '');
+}
+
+async function sendMail(to: string, subject: string, lines: string[], replyTo?: string) {
+  const html = `<!doctype html><html><body style="margin:0;background:#ffffff;color:#111111;font-family:Georgia,'Times New Roman',serif;">
+<div style="max-width:560px;margin:0 auto;padding:32px 24px;">${lines.map((l) => `<p style="font-size:16px;line-height:1.6;margin:0 0 14px;">${esc(l)}</p>`).join('')}</div></body></html>`;
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: MAIL_FROM, to: [to], ...(replyTo ? { reply_to: replyTo } : {}), subject, text: lines.join('\n\n'), html }),
+  }).catch(() => null);
+  return !!res?.ok;
 }
 
 // Resend'e e-postanın son durumunu sorar. Anahtar yetkisizse ya da cevap yoksa '' döner.
@@ -63,19 +88,24 @@ async function refund(p: any, why: string) {
   }).catch(() => null);
   const body = res ? await res.json().catch(() => ({})) : {};
   const ok = !!res?.ok && ['succeeded', 'pending', 'requiresAction'].includes(body?.status);
-  if (ok) await db.from('purchases').update({ status: 'refunded', refund_id: `${p.external_id}:${body.status}`, note: `auto refund: ${why}` }).eq('id', p.id);
-  else await db.from('purchases').update({ status: 'mail_failed', mail_attempts: 5, note: `REFUND FAILED creem ${res?.status || ''} ${body?.status || ''}`.slice(0, 300) }).eq('id', p.id);
+  // Önceki sebep korunur ki bildirimde ne olduğu görünsün.
+  const prevWhy = String(p.note || '').startsWith('REFUND FAILED') ? String(p.why || '') : '';
+  if (ok) await db.from('purchases').update({ status: 'refunded', refund_id: `${p.external_id}:${body.status}`, note: `auto refund: ${prevWhy || why}` }).eq('id', p.id);
+  else await db.from('purchases').update({
+    status: 'mail_failed', mail_attempts: 5, refund_tries: (p.refund_tries || 0) + 1, refund_try_at: new Date().toISOString(),
+    note: `REFUND FAILED creem ${res?.status || 'no answer'} ${body?.status || ''}`.slice(0, 300),
+  }).eq('id', p.id);
   return ok;
 }
 
 async function timeouts() {
-  const cut = new Date(Date.now() - WAIT_MIN * 60_000).toISOString();
-  const base = () => db.from('purchases').select('id, status, mail_id, mailed_at, paid_at, external_id, note, mail_attempts')
+  const cut = ago(WAIT_MIN);
+  const base = () => db.from('purchases').select('id, status, mail_id, mailed_at, paid_at, external_id, note, mail_attempts, mail_error, refund_tries, refund_try_at')
     .eq('source', 'creem').like('external_id', 'tran_%').is('first_inbox_at', null);
   // Gönderildi ama 5 dakikadır "ulaştı" bilgisi yok.
-  const { data: sent } = await base().eq('status', 'delivered').is('inbox_status', null).lt('mailed_at', cut).limit(20);
-  // Ödendi ama 5 dakikadır gönderilemedi (takılı kaldı). Önceki iade denemesi başarısız olduysa tekrar denenmez; elle bakılır.
-  const { data: stuck } = await base().in('status', ['paid', 'mail_failed']).lt('paid_at', cut).limit(20);
+  const { data: sent } = await base().eq('status', 'delivered').is('inbox_status', null).lt('mailed_at', cut).limit(50);
+  // Ödendi ama 5 dakikadır gönderilemedi (takılı kaldı) ya da iadesi daha önce yapılamadı.
+  const { data: stuck } = await base().in('status', ['paid', 'mail_failed']).lt('paid_at', cut).gt('paid_at', ago(GIVE_UP_DAYS * 1440)).limit(200);
   let refunded = 0, arrived = 0;
   for (const p of sent || []) {
     const ev = await lastEvent(p.mail_id);
@@ -88,32 +118,91 @@ async function timeouts() {
     if (await refund(p, `no inbox notice in ${WAIT_MIN} min${ev ? ` (resend: ${ev})` : ''}`)) refunded++;
   }
   for (const p of stuck || []) {
-    if (String(p.note || '').startsWith('REFUND FAILED')) continue;
-    if (await refund(p, `not sent in ${WAIT_MIN} min`)) refunded++;
+    const failedBefore = String(p.note || '').startsWith('REFUND FAILED');
+    if (failedBefore && p.refund_try_at && new Date(p.refund_try_at).getTime() > Date.now() - RETRY_MIN * 60_000) continue;
+    const why = p.mail_error ? (String(p.mail_error).startsWith('inbox:') ? 'mail did not reach inbox' : 'mail failed') : `not sent in ${WAIT_MIN} min`;
+    if (await refund({ ...p, why }, why)) refunded++;
   }
   return { arrived, refunded };
 }
 
 async function notices() {
-  const since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data: rows } = await db.from('purchases').select('id, email, lang')
-    .eq('status', 'refunded').like('note', 'auto refund%').is('refund_notice_at', null).gt('paid_at', since).limit(20);
+    .eq('status', 'refunded').like('note', 'auto refund%').is('refund_notice_at', null).gt('paid_at', ago((GIVE_UP_DAYS + 1) * 1440)).limit(200);
   let sent = 0;
   for (const p of rows || []) {
     const { data: lock } = await db.from('purchases').update({ refund_notice_at: new Date().toISOString() }).eq('id', p.id).is('refund_notice_at', null).select('id');
     if (!lock?.length) continue;
     const t = NOTICE[p.lang === 'tr' ? 'tr' : 'en'];
-    const html = `<!doctype html><html lang="${p.lang === 'tr' ? 'tr' : 'en'}"><body style="margin:0;background:#ffffff;color:#111111;font-family:Georgia,'Times New Roman',serif;">
-<div style="max-width:520px;margin:0 auto;padding:32px 24px;">${t.lines.map((l) => `<p style="font-size:16px;line-height:1.6;margin:0 0 16px;">${esc(l)}</p>`).join('')}</div></body></html>`;
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { authorization: `Bearer ${RESEND_API_KEY}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ from: MAIL_FROM, to: [p.email], reply_to: CONTACT, subject: t.subject, text: t.lines.join('\n\n'), html }),
-    }).catch(() => null);
-    if (res?.ok) sent++;
+    if (await sendMail(p.email, t.subject, t.lines, CONTACT)) sent++;
     else await db.from('purchases').update({ refund_notice_at: null }).eq('id', p.id);
   }
   return { sent };
+}
+
+// Son 10 sonuçlanmış satışın hepsi teslim edilemediyse satışı durdurur.
+async function streak() {
+  if ((await flag('sales_paused')) === 'true') return { paused: false, streak: 0 };
+  const { data } = await db.from('purchases').select('id, first_inbox_at')
+    .eq('source', 'creem').like('external_id', 'tran_%')
+    .or('first_inbox_at.not.is.null,status.in.(refunded,refunding),and(status.eq.mail_failed,mail_attempts.gte.5)')
+    .order('paid_at', { ascending: false }).limit(FAIL_STREAK);
+  const rows = data || [];
+  if (rows.length < FAIL_STREAK || rows.some((r) => r.first_inbox_at)) return { paused: false, streak: rows.findIndex((r) => r.first_inbox_at) };
+  await db.from('app_flags').upsert({ key: 'sales_paused', value: 'true', updated_at: new Date().toISOString() });
+  return { paused: true, streak: rows.length };
+}
+
+const WHY_TR: Record<string, string> = {
+  'mail failed': 'E-posta 5 denemede de gönderilemedi. Sorun bizim tarafta (arıza).',
+  'mail did not reach inbox': 'E-posta okurun adresinden geri döndü. Büyük ihtimalle adres yanlış yazılmış; arıza değil.',
+  'not sent': 'Ödeme alındı ama e-posta 5 dakika içinde gönderilemedi. Sorun bizim tarafta (arıza).',
+  'no inbox notice': 'E-posta gönderildi ama 5 dakika içinde "posta kutusuna ulaştı" bilgisi gelmedi.',
+};
+const whyTr = (note: string) => {
+  const k = Object.keys(WHY_TR).find((x) => note.includes(x));
+  return k ? WHY_TR[k] : note;
+};
+const isFault = (note: string) => note.includes('mail failed') || note.includes('not sent');
+
+async function alerts(paused: boolean) {
+  const to = await flag('alert_email');
+  if (!to) return { sent: false };
+  const { data: rows } = await db.from('purchases').select('id, email, paid_at, status, note, mail_error, alert_state, refund_tries')
+    .eq('source', 'creem')
+    .or('and(status.eq.refunded,note.like."auto refund*"),and(status.eq.mail_failed,note.like."REFUND FAILED*")')
+    .gt('paid_at', ago((GIVE_UP_DAYS + 7) * 1440)).order('id').limit(200);
+  const items: { id: number; state: string; line: string }[] = [];
+  let faults = 0;
+  for (const p of rows || []) {
+    const note = String(p.note || '');
+    const old = new Date(p.paid_at).getTime() < Date.now() - GIVE_UP_DAYS * 86_400_000;
+    const state = p.status === 'refunded' ? 'refunded' : old ? 'gave_up' : 'refund_failed';
+    if (state === p.alert_state) continue;
+    const who = `Sipariş ${p.id} (${p.email})`;
+    let line = '';
+    if (state === 'refunded') {
+      line = `${who}: Para kendiliğinden iade edildi, okura e-posta gitti. ${whyTr(note)}${p.mail_error ? ` Hata: ${String(p.mail_error).slice(0, 160)}` : ''}`;
+      if (p.alert_state === 'refund_failed') line = `${who}: Bekleyen iade yapıldı, okura e-posta gitti.`;
+      if (isFault(note)) faults++;
+    } else if (state === 'refund_failed') {
+      line = `${who}: Sayı teslim edilemedi, ama iade Creem'e iletilemedi (${note}). Sistem ${RETRY_MIN} dakikada bir yeniden deniyor, senin bir şey yapmana gerek yok.`;
+      faults++;
+    } else {
+      line = `${who}: ${GIVE_UP_DAYS} gündür iade yapılamıyor (${note}). ELLE BAKILMALI: Creem panelinden iade et.`;
+    }
+    items.push({ id: p.id, state, line });
+  }
+  if (!items.length && !paused) return { sent: false };
+  const lines: string[] = [];
+  if (paused) lines.push(`SATIŞ DURDURULDU: Son ${FAIL_STREAK} satışın hiçbiri teslim edilemedi. Satın alma düğmesine basan okura "Satış kısa bir süre için durduruldu" yazıyor. Arıza giderilince satışı yeniden açmak gerekiyor; kendiliğinden açılmaz.`);
+  lines.push(...items.map((i) => i.line));
+  const subject = paused ? 'ACİL: Satış durduruldu, satışlar teslim edilemiyor'
+    : faults >= 2 ? `ACİL: Satışlar teslim edilemiyor (${faults} arıza)`
+    : `Automatic Paper bildirimi (${items.length})`;
+  if (!(await sendMail(to, subject, lines))) return { sent: false };
+  for (const i of items) await db.from('purchases').update({ alert_state: i.state }).eq('id', i.id);
+  return { sent: true };
 }
 
 Deno.serve(async (req) => {
@@ -124,5 +213,7 @@ Deno.serve(async (req) => {
   if (!CREEM_API_KEY || !RESEND_API_KEY) return json({ error: 'not configured' }, 503);
   const t = await timeouts();
   const n = await notices();
-  return json({ ok: true, ...t, notices: n.sent });
+  const s = await streak();
+  const a = await alerts(s.paused);
+  return json({ ok: true, ...t, notices: n.sent, paused: s.paused, alerted: a.sent });
 });

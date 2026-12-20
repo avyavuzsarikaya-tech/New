@@ -377,12 +377,12 @@
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ issue: Number(buyForm.dataset.issue), email: r.email, lang: (buyForm.querySelector('input[name="edition"]:checked') || {}).value || document.body.dataset.lang })
-      }).then(function (res) { return res.ok ? res.json() : Promise.reject(new Error('http ' + res.status)); })
+      }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (d) { if (!res.ok) { var e = new Error('http ' + res.status); e.code = d && d.error; throw e; } return d; }); })
         .then(function (d) { if (!d || !/^https:\/\//.test(d.url || '')) throw new Error('no url'); window.location.href = d.url; })
-        .catch(function () {
+        .catch(function (e) {
           submitBtn.disabled = false;
           submitBtn.textContent = label;
-          showErr(buyForm.dataset.errServer, []);
+          showErr(e && e.code === 'paused' ? buyForm.dataset.errPaused : buyForm.dataset.errServer, []);
         });
     });
   }
