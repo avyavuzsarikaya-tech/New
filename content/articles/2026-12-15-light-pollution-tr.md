@@ -9,6 +9,7 @@ slug: isik-kirliligi
 image: /uploads/issue-01/light-pollution.jpg
 image_alt: "Gece, turuncu bir ışık kubbesinin altında şehir silueti ve bir kuleden yükselen ışık huzmesi"
 minutes: 3
+words: 456
 sources:
   - title: "IUCN (International Union for Conservation of Nature), Issues Brief: Light pollution"
     url: "https://iucn.org/resources/issues-brief/light-pollution"

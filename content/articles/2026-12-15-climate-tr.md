@@ -9,6 +9,7 @@ slug: iklim
 image: /uploads/issue-01/climate.jpg
 image_alt: "Ufuktan doğan güneşin önünde çatlamış toprak, kurumuş bir ağaç ve tüten fabrikalar"
 minutes: 5
+words: 1108
 featured: true
 free: true
 sources:

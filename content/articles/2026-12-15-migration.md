@@ -9,6 +9,7 @@ slug: migration
 image: /uploads/issue-01/migration.jpg
 image_alt: "A dirt road strewn with abandoned suitcases and footprints, a burning village on the horizon"
 minutes: 4
+words: 809
 sources:
   - title: "IDMC (Internal Displacement Monitoring Centre). Global Report on Internal Displacement 2026, press release: “Conflict and violence become the leading driver of internal displacements.” 12 May 2026"
     url: "https://www.nrc.no/news/2026/conflict-and-violence-become-the-leading-driver-of-internal-displacements"

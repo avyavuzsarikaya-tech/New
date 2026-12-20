@@ -9,6 +9,7 @@ slug: goc
 image: /uploads/issue-01/migration.jpg
 image_alt: "Terk edilmiş bavullar ve ayak izleriyle dolu toprak bir yol, ufukta yanan bir köy"
 minutes: 3
+words: 578
 sources:
   - title: "IDMC (Internal Displacement Monitoring Centre). Global Report on Internal Displacement 2026, press release: “Conflict and violence become the leading driver of internal displacements.” 12 May 2026"
     url: "https://www.nrc.no/news/2026/conflict-and-violence-become-the-leading-driver-of-internal-displacements"
