@@ -71,4 +71,10 @@ npm run preview
 - Sayfada okur elindeki dosyayı seçer; dosya, ona gönderilen dosyayla karşılaştırılır (dosya saklanmaz). Sonuç: **sağlam** (birebir aynı), **yarım inmiş** (e-postadaki ek sağlam), **bozuk** ya da **bizim dosyamız değil**.
 - Dosya bozuksa, sayı teslim edilemediyse ya da sayının kendi dosyasında kusur bulunduysa iki düğme açılır: **Yenisini gönder** ve **Para iadesi**. İade ödeme aracısına (Shopier ya da Creem) kendiliğinden bildirilir.
 - Bir sayının dosyasında kusur bulunursa Supabase'de `issues` tablosunda o sayının `refund_open` alanı açılır; o sayıyı alan herkese iade düğmesi görünür.
-- Sunucu kodu `supabase/functions/` klasöründedir (`order`, `deliver`).
+- Sunucu kodu `supabase/functions/` klasöründedir (`checkout`, `creem-webhook`, `order`, `deliver`).
+
+## Creem bağlantısı
+
+- `checkout`: satın alma formu buraya gelir; satın almayı "bekliyor" olarak kaydeder, Creem'de alıcıya özel ödeme oturumu açar. Sayının Creem ürünü `issues.creem_product_id` alanındadır (boşsa adı ve fiyatı tutan ürün bulunup yazılır).
+- `creem-webhook`: Creem'in ödeme bildirimi. İmzayı doğrular, oturumu Creem'den okur, "ödendi" yapar, sayıyı e-postayla gönderir; e-posta gidemezse parayı iade eder. Creem panelinden yapılan iadeyi de kayda işler.
+- Supabase gizli anahtarları: `CREEM_API_KEY` ve `CREEM_WEBHOOK_SECRET`. Creem panelinde bildirim adresi: `https://sobcjcemzthuayhqajek.supabase.co/functions/v1/creem-webhook`.
