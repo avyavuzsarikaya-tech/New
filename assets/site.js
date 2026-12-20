@@ -448,9 +448,11 @@
           .then(function (d) { swap(d, d.refunded ? ht.refundDone : ht.error); })
           .catch(function () { swap({}, ht.error); });
       });
-      // Sayı sağlam ulaşmışsa para iadesi doğrudan açılmaz: "Para iadesi iste" okuru dosya karşılaştırmasına götürür.
-      if (o.canCheck && !o.canRefund) mk('btn-line', ht.refundAsk, function () {
+      // Sayı sağlam ulaşmışsa para iadesi doğrudan açılmaz: dosya karşılaştırması "Para iadesi iste"nin içinde, basınca açılır.
+      if (o.canCheck && !o.canRefund) mk('btn-line', ht.refundAsk, function (b) {
         var box = $('.order-check', el); if (!box) return;
+        box.hidden = !box.hidden; b.setAttribute('aria-expanded', String(!box.hidden));
+        if (box.hidden) return;
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         box.classList.add('is-focus'); setTimeout(function () { box.classList.remove('is-focus'); }, 2000);
         var f = $('input[type=file]', box); if (f) setTimeout(function () { f.focus(); }, 400);
@@ -469,8 +471,9 @@
     };
     var hCheck = function (o, swap) {
       var ct = ht.check || {};
-      var box = document.createElement('div'); box.className = 'order-check';
+      var box = document.createElement('div'); box.className = 'order-check'; box.hidden = true;
       var h = document.createElement('p'); h.className = 'order-check-title'; h.textContent = ct.title; box.appendChild(h);
+      var p0 = document.createElement('p'); p0.className = 'order-check-cond'; p0.textContent = ct.cond; box.appendChild(p0);
       var p1 = document.createElement('p'); p1.textContent = ct.text; box.appendChild(p1);
       var p2 = document.createElement('p'); p2.className = 'order-check-what'; p2.textContent = ct.what; box.appendChild(p2);
       var id = 'check-file-' + o.id;
