@@ -1,16 +1,28 @@
 // Posta bildirimi: Resend, gönderdiğimiz e-postanın okurun posta kutusuna ulaşıp ulaşmadığını buraya bildirir.
-// Bildirimin içeriğine güvenilmez; e-postanın son durumu Resend'e ayrıca sorulur.
+// Bildirim, Resend'in imzasıyla (RESEND_WEBHOOK_SECRET) doğrulanır; imzası tutmayan bildirim yok sayılır.
 //  - Ulaştı (delivered)              → satın almaya "posta kutusuna sağlam ulaştı" ve tarihi yazılır. Teslim tamamdır.
 //  - Ulaşamadı (bounced / failed)    → teslim olmamıştır; Creem ödemesi kendiliğinden iade edilir.
 // Yalnızca o satın almanın en son gönderilen e-postası dikkate alınır (mail_id).
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
-const RESEND_API_KEY = Deno.env.get('RESEND_API_KEY') || '';
+const SECRET = Deno.env.get('RESEND_WEBHOOK_SECRET') || '';
 const CREEM_API_KEY = Deno.env.get('CREEM_API_KEY') || '';
 const CREEM_API = Deno.env.get('CREEM_API') || 'https://api.creem.io';
-const ARRIVED = ['delivered', 'opened', 'clicked', 'complained'];
-const LOST = ['bounced', 'failed', 'canceled'];
+const ARRIVED = ['email.delivered', 'email.opened', 'email.clicked', 'email.complained'];
+const LOST = ['email.bounced', 'email.failed'];
+
+// Resend bildirimleri Svix biçiminde imzalanır: imza = HMAC-SHA256(gizli anahtar, "id.zaman.gövde"), base64.
+async function signatureValid(req: Request, raw: string) {
+  const id = req.headers.get('svix-id') || '', ts = req.headers.get('svix-timestamp') || '', sigs = req.headers.get('svix-signature') || '';
+  if (!id || !ts || !sigs || !SECRET) return false;
+  if (Math.abs(Date.now() / 1000 - Number(ts)) > 600) return false;
+  const keyBytes = Uint8Array.from(atob(SECRET.replace(/^whsec_/, '')), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${id}.${ts}.${raw}`)));
+  const want = btoa(String.fromCharCode(...mac));
+  return sigs.split(' ').some((s) => s.split(',')[1] === want);
+}
 
 async function refundCreem(id: number) {
   const { data: p } = await db.from('purchases').select('id, status, source, external_id').eq('id', id).single();
@@ -31,24 +43,23 @@ async function refundCreem(id: number) {
 Deno.serve(async (req) => {
   const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
   if (req.method !== 'POST') return json({ error: 'method' }, 405);
-  if (!RESEND_API_KEY) return json({ error: 'not configured' }, 503);
+  if (!SECRET) return json({ error: 'not configured' }, 503);
 
-  const ev = await req.json().catch(() => null);
+  const raw = await req.text();
+  if (!(await signatureValid(req, raw))) return json({ error: 'invalid signature' }, 401);
+  let ev: any = null;
+  try { ev = JSON.parse(raw); } catch { return json({ error: 'invalid body' }, 400); }
   const mailId = String(ev?.data?.email_id || '');
   if (!/^[A-Za-z0-9-]{8,80}$/.test(mailId)) return json({ ok: true, ignored: 'no email id' });
 
   const { data: p } = await db.from('purchases').select('id, status, mail_id, inbox_status').eq('mail_id', mailId).maybeSingle();
-  if (!p) return json({ ok: true, ignored: 'not ours' });
+  if (!p) return json({ error: 'not found yet' }, 503); // e-posta kaydı henüz yazılmamış olabilir; Resend yeniden dener
 
-  // Son durum Resend'den okunur.
-  const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(mailId)}`, { headers: { authorization: `Bearer ${RESEND_API_KEY}` } }).catch(() => null);
-  if (!res || !res.ok) return json({ error: 'lookup failed' }, 503); // Resend yeniden dener
-  const e = await res.json().catch(() => null);
-  const last = String(e?.last_event || '');
+  const last = String(ev?.type || '');
 
   if (ARRIVED.includes(last)) {
     if (p.inbox_status !== 'delivered') {
-      await db.from('purchases').update({ inbox_status: 'delivered', inbox_at: new Date().toISOString() }).eq('id', p.id).eq('mail_id', mailId);
+      await db.from('purchases').update({ inbox_status: 'delivered', inbox_at: ev?.created_at || new Date().toISOString() }).eq('id', p.id).eq('mail_id', mailId);
     }
     return json({ ok: true, inbox: 'delivered' });
   }
