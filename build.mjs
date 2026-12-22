@@ -10,7 +10,8 @@ import * as R from './lib/render.mjs';
 const ROOT = path.dirname(new URL(import.meta.url).pathname);
 const DIST = path.join(ROOT, 'dist');
 const BASE = (process.env.BASE_PATH || '').replace(/\/+$/, '');
-const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
+// GitHub Pages adresi http:// ile verebiliyor; sitedeki tüm tam adresler güvenli (https) yazılır.
+const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '').replace(/^http:\/\/(?!localhost|127\.)/, 'https://');
 const REPO = process.env.GITHUB_REPOSITORY || 'KULLANICI/DEPO';
 
 fs.rmSync(DIST, { recursive: true, force: true });
@@ -72,12 +73,12 @@ for (const lang of langs) {
     ...(a.lang !== lang ? { l: a.lang.toUpperCase() } : {}),
   }))));
 
-  // RSS
+  // RSS (sayfada bağlantısı yok; okuma uygulamaları adresini sayfanın başlığındaki etiketten bulur)
   const abs = (p) => (SITE_URL ? `${SITE_URL}${P}${p}` : `${P}${p}`);
   write(`${P}/feed.xml`.replace(/^\//, ''), `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
 <title>${xml(config.name)}</title><link>${xml(abs('/'))}</link><description>${xml(strings[lang].tagline)}</description><language>${lang}</language>
-${own.slice(0, 30).map((a) => `<item><title>${xml(a.title)}</title><link>${xml(abs(R.paths.article(a)))}</link><guid>${xml(abs(R.paths.article(a)))}</guid><pubDate>${a.date.toUTCString()}</pubDate><description>${xml(a.standfirst)}</description></item>`).join('\n')}
+${own.slice(0, 30).map((a) => `<item><title>${xml(a.title)}</title><link>${xml(abs(R.paths.article(a)))}</link><guid>${xml(abs(R.paths.article(a)))}</guid><pubDate>${a.date.toUTCString()}</pubDate><description>${xml(a.standfirst || a.lead)}</description></item>`).join('\n')}
 </channel></rss>`);
 }
 
