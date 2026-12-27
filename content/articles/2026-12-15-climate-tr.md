@@ -7,7 +7,7 @@ date: 2026-12-15T09:00:00Z
 key: climate
 slug: iklim
 image: /uploads/issue-01/climate.jpg
-image_alt: "Suların bastığı uzun bir müzakere masası, iki yanında boş kadim tahtlar; masanın ucunda doğan güneş, ufukta tüten fabrikalar"
+image_alt: "Suların bastığı, sandalyeleri boş uzun bir müzakere masası; masanın ucunda doğan güneş, ufukta tüten fabrikalar"
 minutes: 5
 words: 1108
 sources:
