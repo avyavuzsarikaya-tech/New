@@ -22,7 +22,9 @@ export default {
   // Sitede satış. "endpoint" ödeme sistemine bağlanan adrestir; boşken satın alma sayfası görünür
   // ama ödeme düğmesi "Yakında satışta" olarak kalır ve sitedeki satın al düğmeleri açılmaz.
   checkout: {
-    endpoint: 'https://sobcjcemzthuayhqajek.supabase.co/functions/v1/checkout',
+    // Satış kapalı (27 Aralık 2026). Açmak için: bu satırı alttaki adresle değiştir ve Supabase'de app_flags.sales_paused değerini 'false' yap.
+    // 'https://sobcjcemzthuayhqajek.supabase.co/functions/v1/checkout'
+    endpoint: '',
   },
 
   // Sipariş sayfası (/order/): okurun dosyasını denetleyen, yenisini gönderen ve para iadesini yapan adres.
